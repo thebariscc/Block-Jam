@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using BlockJam.Core;
@@ -5,46 +6,51 @@ using UnityEngine;
 
 namespace BlockJam
 {
-    /// <summary>Builds the board of a level out of cubes and keeps the camera framed on it.</summary>
+    /// <summary>Builds the board of a level and keeps the camera framed on it.</summary>
     public sealed class BoardView : MonoBehaviour
     {
-        private const float WallThickness = 0.35f;
-        private const float WallHeight = 0.45f;
-        private const float FloorThickness = 0.2f;
-        private const float TileInset = 0.03f;
+        private const float WallThickness = 0.5f;
+        private const float WallHeight = 0.55f;
+        private const float WallGap = 0.012f;
+        private const float WallRadius = 0.1f;
+        private const float WallCornerRadius = 0.42f;
+        private const float WallBevel = 0.07f;
+        private const int LongestWall = 4;
 
-        // Share of the screen the board may fill, measured from the centre. Leaves room for the HUD.
-        private const float ViewportHalfWidth = 0.46f;
-        private const float ViewportHalfHeight = 0.34f;
-
-        private static readonly Color FloorColor = new Color(0.16f, 0.18f, 0.26f);
-        private static readonly Color TileColor = new Color(0.24f, 0.27f, 0.37f);
-        private static readonly Color WallColor = new Color(0.42f, 0.46f, 0.58f);
+        private const float GroundDepth = 0.12f;
+        private const float TileInset = 0.018f;
+        private const float TileRadius = 0.13f;
+        private const float ArrowSize = 0.15f;
 
         [SerializeField] private Camera boardCamera;
-        [SerializeField] private Mesh cubeMesh;
         [SerializeField] private Material baseMaterial;
+        [Tooltip("The part of the screen the board may fill.")]
+        [SerializeField] private RectTransform boardArea;
 
         private readonly Dictionary<Color, Material> _materials = new Dictionary<Color, Material>();
         private readonly List<BlockView> _blocks = new List<BlockView>();
+        private readonly List<Mesh> _meshes = new List<Mesh>();
+        private readonly Vector3[] _areaCorners = new Vector3[4];
         private Transform _content;
         private LevelData _level;
-        private Vector2Int _framedScreen;
+        private Rect _framedArea;
 
         public void Build(LevelData level)
         {
-            if (_content != null)
-                Destroy(_content.gameObject);
-
+            Clear();
             _level = level;
             _content = new GameObject("Content").transform;
             _content.SetParent(transform, false);
             _content.localPosition = new Vector3(-level.Width * 0.5f, 0f, -level.Height * 0.5f);
 
             BuildFloor();
-            BuildEdges();
+            foreach (BoardSide side in Enum.GetValues(typeof(BoardSide)))
+                BuildEdge(side);
+            BuildCorners();
             BuildBlocks();
-            FrameCamera();
+
+            Canvas.ForceUpdateCanvases();
+            FrameCamera(GetScreenArea());
         }
 
         public BlockView GetBlock(int id) => _blocks[id];
@@ -65,87 +71,156 @@ namespace BlockJam
             return true;
         }
 
+        /// <summary>The opposite of <see cref="TryScreenToBoard"/>.</summary>
+        public Vector2 BoardToScreen(Vector2 boardPosition) =>
+            boardCamera.WorldToScreenPoint(_content.TransformPoint(new Vector3(boardPosition.x, BlockView.Height, boardPosition.y)));
+
         private void LateUpdate()
         {
-            if (_level != null && _framedScreen != new Vector2Int(Screen.width, Screen.height))
-                FrameCamera();
+            if (_level == null)
+                return;
+            var area = GetScreenArea();
+            if (area != _framedArea)
+                FrameCamera(area);
         }
 
         private void OnDestroy()
         {
+            Clear();
             foreach (var material in _materials.Values)
                 Destroy(material);
         }
 
+        private void Clear()
+        {
+            if (_content != null)
+                Destroy(_content.gameObject);
+            foreach (var mesh in _meshes)
+                Destroy(mesh);
+            _meshes.Clear();
+            _blocks.Clear();
+        }
+
         private void BuildFloor()
         {
-            var size = new Vector2(_level.Width, _level.Height);
-            AddCube("Floor", size * 0.5f, size, -FloorThickness, FloorThickness - 0.02f, FloorColor);
+            // Reaches under the walls so the background does not shine through the gaps between them.
+            const float margin = WallThickness * 0.6f;
+            var ground = new SolidMeshBuilder();
+            var size = new Rect(-margin, -margin, _level.Width + 2f * margin, _level.Height + 2f * margin);
+            ground.AddFace(Outline.Rectangle(size, 0.01f), 0f, -0.01f);
+            AddPart("Ground", ground, Palette.Ground);
+
+            var tiles = new SolidMeshBuilder();
             for (var x = 0; x < _level.Width; x++)
                 for (var y = 0; y < _level.Height; y++)
-                    AddCube("Tile", new Vector2(x + 0.5f, y + 0.5f), Vector2.one * (1f - 2f * TileInset), -FloorThickness, FloorThickness, TileColor);
+                    tiles.AddFace(Outline.Rectangle(new Rect(x, y, 1f, 1f), TileRadius), TileInset, 0f);
+            AddPart("Tiles", tiles, Palette.Tile);
         }
 
-        private void BuildEdges()
+        // Gates and the walls between them.
+        private void BuildEdge(BoardSide side)
         {
-            foreach (BoardSide side in System.Enum.GetValues(typeof(BoardSide)))
-            {
-                var horizontal = side == BoardSide.Top || side == BoardSide.Bottom;
-                var gates = _level.Gates.Where(g => g.Side == side).ToList();
-                foreach (var gate in gates)
-                    AddEdge("Gate", side, gate.Start, gate.Length, ToColor(gate.Color));
+            var gates = _level.Gates.Where(g => g.Side == side).OrderBy(g => g.Start).ToList();
+            var length = side == BoardSide.Top || side == BoardSide.Bottom ? _level.Width : _level.Height;
 
-                var length = horizontal ? _level.Width : _level.Height;
-                for (var i = 0; i < length; i++)
-                    if (!gates.Any(g => g.Covers(i, 1)))
-                        AddEdge("Wall", side, i, 1, WallColor);
+            var position = 0;
+            foreach (var gate in gates)
+            {
+                BuildWall(side, position, gate.Start);
+                BuildGate(gate);
+                position = gate.Start + gate.Length;
             }
 
-            const float half = WallThickness * 0.5f;
-            foreach (var x in new[] { -half, _level.Width + half })
-                foreach (var y in new[] { -half, _level.Height + half })
-                    AddCube("Corner", new Vector2(x, y), Vector2.one * WallThickness, -FloorThickness, WallHeight + FloorThickness, WallColor);
+            BuildWall(side, position, length);
         }
 
-        private void AddEdge(string objectName, BoardSide side, int start, int length, Color color)
+        private void BuildWall(BoardSide side, int from, int to)
         {
-            const float half = WallThickness * 0.5f;
-            var middle = start + length * 0.5f;
-            Vector2 center;
+            if (from >= to)
+                return;
+            if (to - from > LongestWall)
+            {
+                var middle = (from + to) / 2;
+                BuildWall(side, from, middle);
+                BuildWall(side, middle, to);
+                return;
+            }
+
+            var wall = new SolidMeshBuilder();
+            wall.AddSolid(Outline.Rectangle(GetEdgeRect(side, from, to - from), WallRadius), -GroundDepth, WallHeight, WallBevel);
+            AddPart("Wall", wall, Palette.Wall);
+        }
+
+        private void BuildGate(Gate gate)
+        {
+            var rect = GetEdgeRect(gate.Side, gate.Start, gate.Length);
+            var color = Palette.Of(gate.Color);
+            var body = new SolidMeshBuilder();
+            body.AddSolid(Outline.Rectangle(rect, WallRadius), -GroundDepth, WallHeight, WallBevel);
+            AddPart($"Gate {gate.Color}", body, color);
+
+            var outward = new Vector2(gate.Outward.X, gate.Outward.Y);
+            var left = new Vector2(-outward.y, outward.x);
+            var arrow = new SolidMeshBuilder();
+            arrow.AddTriangleFace(
+                rect.center + outward * ArrowSize,
+                rect.center - outward * (ArrowSize * 0.8f) + left * ArrowSize,
+                rect.center - outward * (ArrowSize * 0.8f) - left * ArrowSize,
+                WallHeight + 0.01f);
+            AddPart("Arrow", arrow, Palette.Lighter(color));
+        }
+
+        private void BuildCorners()
+        {
+            const float round = WallCornerRadius;
+            const float small = WallRadius;
+            var size = Vector2.one * (WallThickness - WallGap);
+            var right = _level.Width + WallGap;
+            var top = _level.Height + WallGap;
+            var corners = new SolidMeshBuilder();
+            AddCorner(Outline.Rectangle(new Rect(new Vector2(-WallThickness, -WallThickness), size), round, small, small, small));
+            AddCorner(Outline.Rectangle(new Rect(new Vector2(right, -WallThickness), size), small, round, small, small));
+            AddCorner(Outline.Rectangle(new Rect(new Vector2(right, top), size), small, small, round, small));
+            AddCorner(Outline.Rectangle(new Rect(new Vector2(-WallThickness, top), size), small, small, small, round));
+            AddPart("Corners", corners, Palette.Wall);
+
+            void AddCorner(Outline outline) => corners.AddSolid(outline, -GroundDepth, WallHeight, WallBevel);
+        }
+
+        private Rect GetEdgeRect(BoardSide side, int start, int length)
+        {
+            const float depth = WallThickness - WallGap;
+            var from = start + WallGap;
+            var size = length - 2f * WallGap;
             switch (side)
             {
-                case BoardSide.Top: center = new Vector2(middle, _level.Height + half); break;
-                case BoardSide.Bottom: center = new Vector2(middle, -half); break;
-                case BoardSide.Left: center = new Vector2(-half, middle); break;
-                default: center = new Vector2(_level.Width + half, middle); break;
+                case BoardSide.Top: return new Rect(from, _level.Height + WallGap, size, depth);
+                case BoardSide.Bottom: return new Rect(from, -WallThickness, size, depth);
+                case BoardSide.Left: return new Rect(-WallThickness, from, depth, size);
+                default: return new Rect(_level.Width + WallGap, from, depth, size);
             }
-
-            var horizontal = side == BoardSide.Top || side == BoardSide.Bottom;
-            var size = horizontal ? new Vector2(length, WallThickness) : new Vector2(WallThickness, length);
-            AddCube(objectName, center, size, -FloorThickness, WallHeight + FloorThickness, color);
         }
 
         private void BuildBlocks()
         {
-            _blocks.Clear();
             foreach (var data in _level.Blocks)
             {
                 var block = new GameObject($"Block {data.Color}").AddComponent<BlockView>();
                 block.transform.SetParent(_content, false);
-                block.Build(data.Shape, cubeMesh, GetMaterial(ToColor(data.Color)));
+                block.Build(data.Shape, GetMaterial(Palette.Of(data.Color)));
                 block.SnapTo(data.Origin.X, data.Origin.Y);
                 _blocks.Add(block);
             }
         }
 
-        private void AddCube(string objectName, Vector2 center, Vector2 size, float bottom, float height, Color color)
+        private void AddPart(string partName, SolidMeshBuilder builder, Color color)
         {
-            var cube = new GameObject(objectName, typeof(MeshFilter), typeof(MeshRenderer));
-            cube.transform.SetParent(_content, false);
-            cube.transform.localPosition = new Vector3(center.x, bottom + height * 0.5f, center.y);
-            cube.transform.localScale = new Vector3(size.x, height, size.y);
-            cube.GetComponent<MeshFilter>().sharedMesh = cubeMesh;
-            cube.GetComponent<MeshRenderer>().sharedMaterial = GetMaterial(color);
+            var part = new GameObject(partName, typeof(MeshFilter), typeof(MeshRenderer));
+            part.transform.SetParent(_content, false);
+            var mesh = builder.ToMesh(partName);
+            _meshes.Add(mesh);
+            part.GetComponent<MeshFilter>().sharedMesh = mesh;
+            part.GetComponent<MeshRenderer>().sharedMaterial = GetMaterial(color);
         }
 
         private Material GetMaterial(Color color)
@@ -155,55 +230,69 @@ namespace BlockJam
             return material;
         }
 
-        // Moves the camera back along its view direction until the whole board fits the screen.
-        private void FrameCamera()
+        private Rect GetScreenArea()
         {
-            _framedScreen = new Vector2Int(Screen.width, Screen.height);
+            // The HUD canvas is an overlay, so its world corners are screen pixels.
+            boardArea.GetWorldCorners(_areaCorners);
+            return Rect.MinMaxRect(_areaCorners[0].x, _areaCorners[0].y, _areaCorners[2].x, _areaCorners[2].y);
+        }
 
+        // Finds the closest camera position that keeps the whole board inside the area.
+        private void FrameCamera(Rect area)
+        {
+            _framedArea = area;
             var near = 1f;
             var far = 100f;
             for (var i = 0; i < 20; i++)
             {
                 var distance = (near + far) * 0.5f;
-                PlaceCamera(distance);
-                if (IsBoardVisible())
+                var bounds = PlaceCamera(distance, area.center);
+                if (bounds.width <= area.width && bounds.height <= area.height)
                     far = distance;
                 else
                     near = distance;
             }
 
-            PlaceCamera(far);
+            PlaceCamera(far, area.center);
         }
 
-        private void PlaceCamera(float distance) =>
-            boardCamera.transform.position = transform.position - boardCamera.transform.forward * distance;
-
-        private bool IsBoardVisible()
+        // Centres the board on a screen point and returns the pixels it covers there.
+        private Rect PlaceCamera(float distance, Vector2 screenCenter)
         {
+            var view = boardCamera.transform;
+            view.position = transform.position - view.forward * distance;
+            var pixelSize = 2f * distance * Mathf.Tan(boardCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) / boardCamera.pixelHeight;
+            var bounds = GetScreenBounds();
+            for (var i = 0; i < 4; i++)
+            {
+                var offset = (bounds.center - screenCenter) * pixelSize;
+                view.position += view.right * offset.x + view.up * offset.y;
+                bounds = GetScreenBounds();
+            }
+
+            return bounds;
+        }
+
+        private Rect GetScreenBounds()
+        {
+            var min = Vector2.positiveInfinity;
+            var max = Vector2.negativeInfinity;
             foreach (var x in new[] { -WallThickness, _level.Width + WallThickness })
             {
                 foreach (var y in new[] { -WallThickness, _level.Height + WallThickness })
                 {
-                    var point = boardCamera.WorldToViewportPoint(_content.TransformPoint(new Vector3(x, WallHeight, y)));
-                    if (point.z <= 0f || Mathf.Abs(point.x - 0.5f) > ViewportHalfWidth || Mathf.Abs(point.y - 0.5f) > ViewportHalfHeight)
-                        return false;
+                    foreach (var height in new[] { -GroundDepth, WallHeight })
+                    {
+                        var point = boardCamera.WorldToScreenPoint(_content.TransformPoint(new Vector3(x, height, y)));
+                        if (point.z <= 0f)
+                            return new Rect(0f, 0f, float.MaxValue, float.MaxValue);
+                        min = Vector2.Min(min, point);
+                        max = Vector2.Max(max, point);
+                    }
                 }
             }
 
-            return true;
-        }
-
-        private static Color ToColor(BlockColor color)
-        {
-            switch (color)
-            {
-                case BlockColor.Red: return new Color(0.90f, 0.22f, 0.24f);
-                case BlockColor.Blue: return new Color(0.16f, 0.45f, 0.95f);
-                case BlockColor.Green: return new Color(0.20f, 0.72f, 0.33f);
-                case BlockColor.Yellow: return new Color(0.98f, 0.78f, 0.16f);
-                case BlockColor.Purple: return new Color(0.60f, 0.32f, 0.86f);
-                default: return new Color(0.97f, 0.52f, 0.14f);
-            }
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
         }
     }
 }

@@ -17,38 +17,56 @@ namespace BlockJam
         private int _blockId = None;
         private Vector2 _position;
         private Vector2 _grabOffset;
+        private bool _isPaused;
+        private Pointer _pointer;
 
         public event Action BlockPicked;
         public event Action BlockExited;
+        public event Action<int> BlockSelected;
+
+        /// <summary>While on, a touch reports the block under it instead of dragging it.</summary>
+        public bool IsSelecting { get; set; }
+
+        /// <summary>Ignores input, for example while a popup covers the board.</summary>
+        public bool IsPaused
+        {
+            get => _isPaused;
+            set
+            {
+                _isPaused = value;
+                if (value)
+                    PutDown();
+            }
+        }
 
         public void Begin(BoardState board)
         {
             _board = board;
             _blockId = None;
+            IsSelecting = false;
         }
 
         /// <summary>Puts the held block down and ignores input until the next level starts.</summary>
         public void Stop()
         {
-            if (_board != null && _blockId != None)
-                Place(NearestCell());
+            PutDown();
             _board = null;
         }
 
         private void Update()
         {
-            var pointer = Pointer.current;
-            if (_board == null || pointer == null)
+            if (_board == null || IsPaused)
                 return;
-            if (!boardView.TryScreenToBoard(pointer.position.ReadValue(), out var pointerPosition))
+            if (_blockId == None)
+                _pointer = FindPressedPointer();
+            if (_pointer == null || !boardView.TryScreenToBoard(_pointer.position.ReadValue(), out var pointerPosition))
                 return;
 
             if (_blockId == None)
             {
-                if (pointer.press.wasPressedThisFrame)
-                    TryPick(pointerPosition);
+                Press(pointerPosition);
             }
-            else if (pointer.press.isPressed)
+            else if (_pointer.press.isPressed)
             {
                 Drag(pointerPosition);
             }
@@ -58,12 +76,29 @@ namespace BlockJam
             }
         }
 
-        private void TryPick(Vector2 pointerPosition)
+        // Pointer.current jumps to whichever device moved last, which would drop a block that is
+        // held with another one. So a drag stays with the device that started it.
+        private static Pointer FindPressedPointer()
+        {
+            foreach (var device in InputSystem.devices)
+                if (device is Pointer pointer && pointer.press.wasPressedThisFrame)
+                    return pointer;
+            return null;
+        }
+
+        private void Press(Vector2 pointerPosition)
         {
             var id = FindBlock(pointerPosition);
             if (id == None)
                 return;
+            if (IsSelecting)
+                BlockSelected?.Invoke(id);
+            else
+                Pick(id, pointerPosition);
+        }
 
+        private void Pick(int id, Vector2 pointerPosition)
+        {
             var origin = _board.GetOrigin(id);
             _blockId = id;
             _position = new Vector2(origin.X, origin.Y);
@@ -89,6 +124,12 @@ namespace BlockJam
                 Place(origin);
         }
 
+        private void PutDown()
+        {
+            if (_board != null && _blockId != None)
+                Place(NearestCell());
+        }
+
         private void Place(GridPos origin)
         {
             _board.Place(_blockId, origin);
@@ -98,10 +139,9 @@ namespace BlockJam
 
         private void Exit(GridPos origin, Gate gate)
         {
-            var view = boardView.GetBlock(_blockId);
             _board.Remove(_blockId);
+            boardView.GetBlock(_blockId).Exit(origin, gate);
             _blockId = None;
-            view.Exit(origin, gate);
             BlockExited?.Invoke();
         }
 

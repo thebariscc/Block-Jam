@@ -50,6 +50,7 @@ namespace BlockJam.Core
         public bool IsOnBoard(int id) => _onBoard[id];
         public GridPos GetOrigin(int id) => _origins[id];
         public BlockShape GetShape(int id) => _level.Blocks[id].Shape;
+        public BlockColor GetColor(int id) => _level.Blocks[id].Color;
 
         /// <summary>Returns the block covering a cell, or -1 when the cell is empty or outside the board.</summary>
         public int BlockAt(GridPos cell) => IsInside(cell.X, cell.Y) ? _cells[cell.X, cell.Y] : Empty;

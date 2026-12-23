@@ -5,39 +5,55 @@ using UnityEngine;
 namespace BlockJam
 {
     /// <summary>Draws one block. Its local X/Z axes are the board's X/Y axes, one unit per cell.</summary>
+    [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class BlockView : MonoBehaviour
     {
-        public const float Height = 0.6f;
+        public const float Height = 0.5f;
 
-        private const float Inset = 0.05f;
+        private const float Inset = 0.02f;
+        private const float OuterRadius = 0.2f;
+        private const float InnerRadius = 0.16f;
+        private const float Bevel = 0.08f;
+        private const float StudOffset = 0.24f;
+        private const float StudRadius = 0.155f;
+        private const float StudHeight = 0.09f;
+        private const float StudBevel = 0.045f;
+
         private const float LiftHeight = 0.2f;
         private const float FollowSpeed = 30f;
-        private const float ExitDuration = 0.25f;
+        private const float ExitSpeed = 9f;
+        private const float DropSpeed = 4f;
+        private const float PopDuration = 0.22f;
 
+        private static readonly int ClipPlane = Shader.PropertyToID("_ClipPlane");
+
+        private Mesh _mesh;
+        private Material _exitMaterial;
         private BlockShape _shape;
         private Vector3 _target;
-        private bool _isExiting;
+        private bool _isLeaving;
 
-        public void Build(BlockShape shape, Mesh cube, Material material)
+        public void Build(BlockShape shape, Material material)
         {
             _shape = shape;
 
-            // One cube per cell, plus fillers between neighbours so the block reads as a single piece.
-            const float size = 1f - 2f * Inset;
+            var builder = new SolidMeshBuilder();
+            builder.AddSolid(Outline.Cells(shape, Inset, OuterRadius, InnerRadius), 0f, Height, Bevel);
             foreach (var cell in shape.Cells)
             {
-                var right = shape.Contains(cell + new GridPos(1, 0));
-                var up = shape.Contains(cell + new GridPos(0, 1));
-                var center = new Vector2(cell.X + 0.5f, cell.Y + 0.5f);
-
-                AddCube(cube, material, center, new Vector2(size, size));
-                if (right)
-                    AddCube(cube, material, center + new Vector2(0.5f, 0f), new Vector2(2f * Inset, size));
-                if (up)
-                    AddCube(cube, material, center + new Vector2(0f, 0.5f), new Vector2(size, 2f * Inset));
-                if (right && up && shape.Contains(cell + new GridPos(1, 1)))
-                    AddCube(cube, material, center + new Vector2(0.5f, 0.5f), new Vector2(2f * Inset, 2f * Inset));
+                foreach (var x in new[] { -StudOffset, StudOffset })
+                {
+                    foreach (var y in new[] { -StudOffset, StudOffset })
+                    {
+                        var center = new Vector2(cell.X + 0.5f + x, cell.Y + 0.5f + y);
+                        builder.AddSolid(Outline.Circle(center, StudRadius), Height, Height + StudHeight, StudBevel);
+                    }
+                }
             }
+
+            _mesh = builder.ToMesh("Block");
+            GetComponent<MeshFilter>().sharedMesh = _mesh;
+            GetComponent<MeshRenderer>().sharedMaterial = material;
         }
 
         public void SnapTo(float x, float y)
@@ -48,50 +64,82 @@ namespace BlockJam
 
         public void MoveTo(float x, float y, bool lifted) => _target = new Vector3(x, lifted ? LiftHeight : 0f, y);
 
-        /// <summary>Squeezes the block into the gate it leaves through, then destroys it.</summary>
+        /// <summary>Slides the block out through a gate, hiding whatever has left the board, then destroys it.</summary>
         public void Exit(GridPos origin, Gate gate)
         {
-            _isExiting = true;
-            StartCoroutine(ExitRoutine(origin, gate));
+            _isLeaving = true;
+            var outward = new Vector3(gate.Outward.X, 0f, gate.Outward.Y);
+            var size = gate.IsHorizontal ? _shape.Height : _shape.Width;
+            var start = new Vector3(origin.X, 0f, origin.Y);
+
+            // The far side of the block stands on the edge of the board when it starts to leave.
+            var edge = start;
+            if (gate.Side == BoardSide.Top)
+                edge.z += _shape.Height;
+            else if (gate.Side == BoardSide.Right)
+                edge.x += _shape.Width;
+            var normal = transform.parent.TransformDirection(outward);
+            var limit = Vector3.Dot(transform.parent.TransformPoint(edge), normal);
+
+            _exitMaterial = GetComponent<MeshRenderer>().material;
+            _exitMaterial.SetVector(ClipPlane, new Vector4(normal.x, normal.y, normal.z, limit));
+            StartCoroutine(ExitRoutine(start + outward * size));
+        }
+
+        /// <summary>Removes the block on the spot, for boosters.</summary>
+        public void Pop()
+        {
+            _isLeaving = true;
+            StartCoroutine(PopRoutine());
         }
 
         private void Update()
         {
-            if (_isExiting)
+            if (_isLeaving)
                 return;
             var t = 1f - Mathf.Exp(-FollowSpeed * Time.deltaTime);
             transform.localPosition = Vector3.Lerp(transform.localPosition, _target, t);
         }
 
-        private IEnumerator ExitRoutine(GridPos origin, Gate gate)
+        private void OnDestroy()
         {
-            var start = transform.localPosition;
-            var end = new Vector3(origin.X, 0f, origin.Y);
-            if (gate.Side == BoardSide.Top)
-                end.z += _shape.Height;
-            else if (gate.Side == BoardSide.Right)
-                end.x += _shape.Width;
-            var endScale = gate.IsHorizontal ? new Vector3(1f, 1f, 0f) : new Vector3(0f, 1f, 1f);
+            Destroy(_mesh);
+            if (_exitMaterial != null)
+                Destroy(_exitMaterial);
+        }
 
-            for (var time = 0f; time < ExitDuration; time += Time.deltaTime)
+        private IEnumerator ExitRoutine(Vector3 end)
+        {
+            while (transform.localPosition != end)
             {
-                var t = time / ExitDuration;
-                transform.localPosition = Vector3.Lerp(start, end, t);
-                transform.localScale = Vector3.Lerp(Vector3.one, endScale, t);
+                // Lands at once so that it fits under the top of the gate.
+                var position = transform.localPosition;
+                var height = Mathf.MoveTowards(position.y, end.y, DropSpeed * Time.deltaTime);
+                position.y = end.y;
+                position = Vector3.MoveTowards(position, end, ExitSpeed * Time.deltaTime);
+                position.y = height;
+                transform.localPosition = position;
                 yield return null;
             }
 
             Destroy(gameObject);
         }
 
-        private void AddCube(Mesh cube, Material material, Vector2 center, Vector2 size)
+        private IEnumerator PopRoutine()
         {
-            var part = new GameObject("Cube", typeof(MeshFilter), typeof(MeshRenderer));
-            part.transform.SetParent(transform, false);
-            part.transform.localPosition = new Vector3(center.x, Height * 0.5f, center.y);
-            part.transform.localScale = new Vector3(size.x, Height, size.y);
-            part.GetComponent<MeshFilter>().sharedMesh = cube;
-            part.GetComponent<MeshRenderer>().sharedMaterial = material;
+            var start = transform.localPosition;
+            var center = new Vector3(_shape.Width * 0.5f, 0f, _shape.Height * 0.5f);
+            for (var time = 0f; time < PopDuration; time += Time.deltaTime)
+            {
+                // Swells a little before it shrinks away.
+                var t = time / PopDuration;
+                var scale = 1f + 0.9f * t - 1.9f * t * t;
+                transform.localScale = Vector3.one * scale;
+                transform.localPosition = start + center * (1f - scale);
+                yield return null;
+            }
+
+            Destroy(gameObject);
         }
     }
 }
