@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -5,20 +6,34 @@ using UnityEngine.UI;
 namespace BlockJam
 {
     /// <summary>
-    /// A smooth outline of any thickness around a text. Unity's own Outline only draws four
-    /// copies, which shows gaps on thick letters. Several can be stacked, the last one is outermost.
+    /// Smooth outlines of any thickness around a text. Unity's own Outline only draws four copies,
+    /// which shows gaps on thick letters.
     /// </summary>
     public sealed class TextOutline : BaseMeshEffect
     {
-        private const int Directions = 16;
+        [Serializable]
+        private struct Layer
+        {
+            public Color color;
+            [Tooltip("How far it reaches beyond the letters.")]
+            public float width;
+            [Tooltip("Moves it down so the letters look raised.")]
+            public float drop;
+        }
+
+        // Thick outlines need more copies, otherwise they look bumpy around the ends of the letters.
+        private const int MinDirections = 16;
+        private const float DirectionsPerWidth = 1.4f;
+
+        // A wide ring of copies leaves a hole around small parts, like the dot of a question mark.
+        // More rings inside it fill the hole.
+        private const float RingDistance = 16f;
 
         private static readonly List<UIVertex> Source = new List<UIVertex>();
         private static readonly List<UIVertex> Result = new List<UIVertex>();
 
-        [SerializeField] private Color color = Color.black;
-        [SerializeField] private float width = 4f;
-        [Tooltip("Moves the outline down so the letters look raised.")]
-        [SerializeField] private float drop = 2f;
+        [Tooltip("From the innermost to the outermost.")]
+        [SerializeField] private Layer[] layers;
 
         public override void ModifyMesh(VertexHelper helper)
         {
@@ -28,27 +43,33 @@ namespace BlockJam
             Source.Clear();
             Result.Clear();
             helper.GetUIVertexStream(Source);
-            for (var i = 0; i < Directions; i++)
-            {
-                var angle = i * 2f * Mathf.PI / Directions;
-                AddCopy(new Vector3(Mathf.Cos(angle) * width, Mathf.Sin(angle) * width - drop));
-            }
-
+            for (var i = layers.Length - 1; i >= 0; i--)
+                AddLayer(layers[i]);
             Result.AddRange(Source);
             helper.Clear();
             helper.AddUIVertexTriangleStream(Result);
         }
 
-        private void AddCopy(Vector3 offset)
+        private void AddLayer(Layer layer)
         {
-            foreach (var original in Source)
+            for (var width = layer.width; width > 0f; width -= RingDistance)
+                AddRing(layer, width);
+        }
+
+        private void AddRing(Layer layer, float width)
+        {
+            var directions = Mathf.Max(MinDirections, Mathf.CeilToInt(width * DirectionsPerWidth));
+            for (var i = 0; i < directions; i++)
             {
-                var vertex = original;
-                vertex.position += offset;
-                Color32 tint = color;
-                tint.a = (byte)(tint.a * original.color.a / 255);
-                vertex.color = tint;
-                Result.Add(vertex);
+                var angle = i * 2f * Mathf.PI / directions;
+                var offset = new Vector3(Mathf.Cos(angle) * width, Mathf.Sin(angle) * width - layer.drop);
+                foreach (var original in Source)
+                {
+                    var vertex = original;
+                    vertex.position += offset;
+                    vertex.color = layer.color;
+                    Result.Add(vertex);
+                }
             }
         }
     }

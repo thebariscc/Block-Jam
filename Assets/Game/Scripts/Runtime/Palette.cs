@@ -9,6 +9,7 @@ namespace BlockJam
         public static readonly Color Ground = new Color32(134, 156, 214, 255);
         public static readonly Color Tile = new Color32(112, 129, 168, 255);
         public static readonly Color Wall = new Color32(62, 72, 116, 255);
+        public static readonly Color WallGap = new Color32(34, 40, 72, 255);
 
         public static Color Of(BlockColor color)
         {

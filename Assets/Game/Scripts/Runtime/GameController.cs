@@ -6,7 +6,10 @@ using UnityEngine;
 
 namespace BlockJam
 {
-    /// <summary>Runs the game: loads levels, counts down, applies boosters and decides who won.</summary>
+    /// <summary>
+    /// Runs the game: loads levels, counts down, applies boosters, decides who won and saves the
+    /// progress.
+    /// </summary>
     public sealed class GameController : MonoBehaviour
     {
         private enum State
@@ -28,7 +31,7 @@ namespace BlockJam
         [SerializeField] private PopupView popup;
         [SerializeField] private TutorialHand tutorial;
 
-        private readonly PlayerInventory _inventory = new PlayerInventory();
+        private PlayerInventory _inventory;
         private IReadOnlyList<LevelData> _levels;
         private BoardState _board;
         private State _state;
@@ -37,7 +40,7 @@ namespace BlockJam
         private float _timeLeft;
         private float _freezeLeft;
 
-        private bool IsLastLevel => _levelIndex == _levels.Count - 1;
+        private bool IsPlaying => _state == State.Playing || _state == State.SelectingBlock;
 
         private void Awake()
         {
@@ -45,6 +48,7 @@ namespace BlockJam
             Application.targetFrameRate = 60;
 
             _levels = StaticLevels.CreateAll();
+            Restore(SaveStorage.Load());
             dragController.BlockPicked += OnBlockPicked;
             dragController.BlockExited += FinishIfCleared;
             dragController.BlockSelected += OnBlockSelected;
@@ -54,6 +58,13 @@ namespace BlockJam
         }
 
         private void Start() => LoadLevel();
+
+        // Leaving the app must not cost time: the player comes back to the pause popup.
+        private void OnApplicationPause(bool isPaused)
+        {
+            if (isPaused && IsPlaying && !popup.IsOpen)
+                Pause();
+        }
 
         private void Update()
         {
@@ -68,7 +79,28 @@ namespace BlockJam
 
             ShowTime();
             if (_timeLeft <= 0f)
-                Finish(State.Lost);
+                Finish(State.Lost, () => popup.ShowTimeUp(LoadLevel));
+        }
+
+        private void Restore(SaveData save)
+        {
+            _inventory = new PlayerInventory(save);
+
+            // An update of the game may come with fewer levels than before.
+            _levelIndex = Mathf.Clamp(save.levelIndex, 0, _levels.Count - 1);
+        }
+
+        private void Save()
+        {
+            var save = new SaveData { levelIndex = _levelIndex };
+            _inventory.WriteTo(save);
+            SaveStorage.Write(save);
+        }
+
+        private void ResetGame()
+        {
+            Restore(new SaveData());
+            LoadLevel();
         }
 
         private void LoadLevel()
@@ -83,11 +115,14 @@ namespace BlockJam
             dragController.Begin(_board);
             hud.ShowLevel(_levelIndex + 1);
             ShowTime();
-            SetState(State.WaitingForFirstMove);
 
             if (_inventory.TryUnlock(_levelIndex + 1, out var unlocked))
-                popup.ShowBoosterUnlocked(unlocked, null);
+                popup.ShowBoosterUnlocked(unlocked);
             hud.ShowInventory(_inventory);
+            Save();
+
+            // Comes after the inventory, because icons that are still hidden cannot be dimmed.
+            SetState(State.WaitingForFirstMove);
 
             if (_levelIndex == 0)
                 ShowTutorial();
@@ -116,7 +151,7 @@ namespace BlockJam
         {
             _state = state;
             dragController.IsSelecting = state == State.SelectingBlock;
-            hud.SetPlaying(state == State.Playing || state == State.SelectingBlock);
+            hud.SetPlaying(IsPlaying);
             hud.ShowSelection(state == State.SelectingBlock ? _selectedBooster : (BoosterType?)null);
         }
 
@@ -132,7 +167,7 @@ namespace BlockJam
         private void Pause()
         {
             if (_state != State.Won && _state != State.Lost)
-                popup.ShowPaused(null);
+                popup.ShowPaused(() => popup.ShowResetConfirmation(ResetGame, Pause));
         }
 
         private void OnBoosterClicked(BoosterType type)
@@ -181,16 +216,18 @@ namespace BlockJam
             if (!_inventory.TryUse(type))
                 throw new InvalidOperationException($"There is no {type} left.");
             hud.ShowInventory(_inventory);
+            Save();
         }
 
         private void OpenShop(BoosterType type)
         {
-            popup.ShowShop(type, PlayerInventory.BoosterPrice, _inventory.CanBuy(type), Buy, () => { });
+            popup.ShowShop(type, PlayerInventory.BoosterPrice, _inventory.CanBuy(type), Buy);
 
             void Buy()
             {
                 _inventory.TryBuy(type);
                 hud.ShowInventory(_inventory);
+                Save();
             }
         }
 
@@ -209,32 +246,30 @@ namespace BlockJam
 
         private void FinishIfCleared()
         {
-            if (_board.IsCleared)
-                Finish(State.Won);
+            if (!_board.IsCleared)
+                return;
+
+            // Counts at once, so that closing the game on the next screen does not undo the level.
+            var isLastLevel = _levelIndex == _levels.Count - 1;
+            _levelIndex = isLastLevel ? 0 : _levelIndex + 1;
+            _inventory.CollectLevelReward();
+            Save();
+
+            Finish(State.Won, () => popup.ShowLevelComplete(PlayerInventory.LevelReward, isLastLevel, LoadLevel));
         }
 
-        private void Finish(State result)
+        private void Finish(State result, Action showResult)
         {
             dragController.Stop();
             SetState(result);
-            StartCoroutine(ShowResult());
-        }
+            StartCoroutine(ShowLater());
 
-        private IEnumerator ShowResult()
-        {
             // Lets the last block finish leaving before the popup covers the board.
-            yield return new WaitForSeconds(ResultDelay);
-            if (_state == State.Won)
-                popup.ShowLevelComplete(PlayerInventory.LevelReward, IsLastLevel, LoadNextLevel);
-            else
-                popup.ShowTimeUp(LoadLevel);
-        }
-
-        private void LoadNextLevel()
-        {
-            _inventory.CollectLevelReward();
-            _levelIndex = IsLastLevel ? 0 : _levelIndex + 1;
-            LoadLevel();
+            IEnumerator ShowLater()
+            {
+                yield return new WaitForSeconds(ResultDelay);
+                showResult();
+            }
         }
     }
 }

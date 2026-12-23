@@ -44,6 +44,7 @@ namespace BlockJam
             _content.localPosition = new Vector3(-level.Width * 0.5f, 0f, -level.Height * 0.5f);
 
             BuildFloor();
+            BuildWallCore();
             foreach (BoardSide side in Enum.GetValues(typeof(BoardSide)))
                 BuildEdge(side);
             BuildCorners();
@@ -103,7 +104,7 @@ namespace BlockJam
 
         private void BuildFloor()
         {
-            // Reaches under the walls so the background does not shine through the gaps between them.
+            // Reaches under the walls so that there is no gap along them.
             const float margin = WallThickness * 0.6f;
             var ground = new SolidMeshBuilder();
             var size = new Rect(-margin, -margin, _level.Width + 2f * margin, _level.Height + 2f * margin);
@@ -115,6 +116,22 @@ namespace BlockJam
                 for (var y = 0; y < _level.Height; y++)
                     tiles.AddFace(Outline.Rectangle(new Rect(x, y, 1f, 1f), TileRadius), TileInset, 0f);
             AddPart("Tiles", tiles, Palette.Tile);
+        }
+
+        // A dark bar inside every wall. Without it the background shines through where two pieces meet.
+        private void BuildWallCore()
+        {
+            const float inset = 0.06f;
+            const float reach = 0.15f;
+            const float depth = WallThickness - 2f * inset;
+            var core = new SolidMeshBuilder();
+            AddBar(new Rect(-reach, _level.Height + inset, _level.Width + 2f * reach, depth));
+            AddBar(new Rect(-reach, inset - WallThickness, _level.Width + 2f * reach, depth));
+            AddBar(new Rect(inset - WallThickness, -reach, depth, _level.Height + 2f * reach));
+            AddBar(new Rect(_level.Width + inset, -reach, depth, _level.Height + 2f * reach));
+            AddPart("Wall Core", core, Palette.WallGap);
+
+            void AddBar(Rect rect) => core.AddSolid(Outline.Rectangle(rect, inset), -GroundDepth, WallHeight - inset, 0f);
         }
 
         // Gates and the walls between them.

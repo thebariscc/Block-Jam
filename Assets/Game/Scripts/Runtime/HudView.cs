@@ -25,6 +25,7 @@ namespace BlockJam
         [SerializeField] private GameObject selectionHint;
 
         private Rect _appliedSafeArea;
+        private int _shownSeconds = -1;
 
         public event Action RestartClicked;
         public event Action PauseClicked;
@@ -35,7 +36,12 @@ namespace BlockJam
         public void ShowTime(float timeLeft, bool isFrozen)
         {
             var seconds = Mathf.CeilToInt(timeLeft);
-            timeText.text = $"{seconds / 60:00}:{seconds % 60:00}";
+            if (seconds != _shownSeconds)
+            {
+                _shownSeconds = seconds;
+                timeText.text = $"{seconds / 60:00}:{seconds % 60:00}";
+            }
+
             timeText.color = isFrozen ? FrozenTimeColor : seconds <= LowTimeSeconds ? LowTimeColor : TimeColor;
         }
 

@@ -23,7 +23,7 @@ namespace BlockJam
             _to = to;
             _time = 0f;
             gameObject.SetActive(true);
-            LateUpdate();
+            MoveHand();
         }
 
         public void Hide() => gameObject.SetActive(false);
@@ -31,6 +31,11 @@ namespace BlockJam
         private void LateUpdate()
         {
             _time += Time.deltaTime;
+            MoveHand();
+        }
+
+        private void MoveHand()
+        {
             var t = Mathf.Clamp01(Mathf.Repeat(_time, Period) / (Period * MoveShare));
             hand.position = boardView.BoardToScreen(Vector2.Lerp(_from, _to, Mathf.SmoothStep(0f, 1f, t)));
         }

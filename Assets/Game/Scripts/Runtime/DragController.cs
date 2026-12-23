@@ -2,6 +2,7 @@ using System;
 using BlockJam.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 namespace BlockJam
 {
@@ -18,7 +19,10 @@ namespace BlockJam
         private Vector2 _position;
         private Vector2 _grabOffset;
         private bool _isPaused;
-        private Pointer _pointer;
+
+        // The finger or mouse button that holds the block, and where it is.
+        private ButtonControl _press;
+        private Vector2Control _pointer;
 
         public event Action BlockPicked;
         public event Action BlockExited;
@@ -57,44 +61,49 @@ namespace BlockJam
         {
             if (_board == null || IsPaused)
                 return;
-            if (_blockId == None)
-                _pointer = FindPressedPointer();
-            if (_pointer == null || !boardView.TryScreenToBoard(_pointer.position.ReadValue(), out var pointerPosition))
-                return;
 
             if (_blockId == None)
-            {
-                Press(pointerPosition);
-            }
-            else if (_pointer.press.isPressed)
-            {
-                Drag(pointerPosition);
-            }
+                FindPress();
+            else if (_press.isPressed)
+                Drag();
             else
-            {
                 Release();
-            }
         }
 
-        // Pointer.current jumps to whichever device moved last, which would drop a block that is
-        // held with another one. So a drag stays with the device that started it.
-        private static Pointer FindPressedPointer()
+        // Looks at every finger. The shortcut for the first one, Pointer.press, would ignore a new
+        // touch while another finger rests on the edge of the screen.
+        private void FindPress()
         {
             foreach (var device in InputSystem.devices)
-                if (device is Pointer pointer && pointer.press.wasPressedThisFrame)
-                    return pointer;
-            return null;
+            {
+                if (device is Touchscreen touchscreen)
+                {
+                    foreach (var touch in touchscreen.touches)
+                        if (TryPress(touch.press, touch.position))
+                            return;
+                }
+                else if (device is Pointer pointer && TryPress(pointer.press, pointer.position))
+                {
+                    return;
+                }
+            }
         }
 
-        private void Press(Vector2 pointerPosition)
+        private bool TryPress(ButtonControl press, Vector2Control pointer)
         {
-            var id = FindBlock(pointerPosition);
+            if (!press.wasPressedThisFrame || !boardView.TryScreenToBoard(pointer.ReadValue(), out var position))
+                return false;
+            var id = FindBlock(position);
             if (id == None)
-                return;
+                return false;
+
+            _press = press;
+            _pointer = pointer;
             if (IsSelecting)
                 BlockSelected?.Invoke(id);
             else
-                Pick(id, pointerPosition);
+                Pick(id, position);
+            return true;
         }
 
         private void Pick(int id, Vector2 pointerPosition)
@@ -104,11 +113,14 @@ namespace BlockJam
             _position = new Vector2(origin.X, origin.Y);
             _grabOffset = pointerPosition - _position;
             boardView.GetBlock(id).MoveTo(_position.x, _position.y, true);
+            Haptics.Play(HapticType.Light);
             BlockPicked?.Invoke();
         }
 
-        private void Drag(Vector2 pointerPosition)
+        private void Drag()
         {
+            if (!boardView.TryScreenToBoard(_pointer.ReadValue(), out var pointerPosition))
+                return;
             var target = pointerPosition - _grabOffset;
             _board.Slide(_blockId, ref _position.x, ref _position.y, target.x, target.y);
             boardView.GetBlock(_blockId).MoveTo(_position.x, _position.y, true);
@@ -119,9 +131,15 @@ namespace BlockJam
         {
             var origin = NearestCell();
             if (_board.TryGetExit(_blockId, origin, out var gate))
+            {
+                Haptics.Play(HapticType.Success);
                 Exit(origin, gate);
+            }
             else
+            {
+                Haptics.Play(HapticType.Medium);
                 Place(origin);
+            }
         }
 
         private void PutDown()

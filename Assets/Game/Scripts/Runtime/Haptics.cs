@@ -1,0 +1,29 @@
+#if UNITY_IOS && !UNITY_EDITOR
+using System.Runtime.InteropServices;
+#endif
+
+namespace BlockJam
+{
+    /// <summary>The kinds of taps, in the order that Haptics.mm expects.</summary>
+    public enum HapticType
+    {
+        Light,
+        Medium,
+        Success
+    }
+
+    /// <summary>Short taps under the finger, made by the iPhone's Taptic Engine. Silent in the Editor.</summary>
+    public static class Haptics
+    {
+        public static void Play(HapticType type) => BlockJamPlayHaptic((int)type);
+
+#if UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")]
+        private static extern void BlockJamPlayHaptic(int type);
+#else
+        private static void BlockJamPlayHaptic(int type)
+        {
+        }
+#endif
+    }
+}

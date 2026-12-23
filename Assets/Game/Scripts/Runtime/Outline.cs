@@ -25,7 +25,8 @@ namespace BlockJam
             public Vector2 Shrink(float amount) => Position - Normal * amount;
         }
 
-        private const int CornerSteps = 6;
+        private const int MinCornerSteps = 6;
+        private const float CornerStepsPerRadius = 30f;
         private const int CircleSteps = 18;
 
         public IReadOnlyList<Point> Points { get; }
@@ -84,9 +85,10 @@ namespace BlockJam
         private static void AddCorner(List<Point> points, Vector2 corner, Vector2 normalIn, Vector2 normalOut, float radius)
         {
             var center = corner - (normalIn + normalOut) * radius;
-            for (var i = 0; i <= CornerSteps; i++)
+            var steps = Mathf.Max(MinCornerSteps, Mathf.CeilToInt(Mathf.Abs(radius) * CornerStepsPerRadius));
+            for (var i = 0; i <= steps; i++)
             {
-                var normal = ((Vector2)Vector3.Slerp(normalIn, normalOut, i / (float)CornerSteps)).normalized;
+                var normal = ((Vector2)Vector3.Slerp(normalIn, normalOut, i / (float)steps)).normalized;
                 points.Add(new Point(center + normal * radius, normal));
             }
         }

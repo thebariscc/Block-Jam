@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace BlockJam.Core
 {
@@ -10,12 +12,22 @@ namespace BlockJam.Core
         public const int BoosterPrice = 1400;
         public const int UnlockGift = 2;
 
-        private static readonly int BoosterCount = Enum.GetValues(typeof(BoosterType)).Length;
+        // Only holds the boosters that are unlocked.
+        private readonly Dictionary<BoosterType, int> _counts;
 
-        private readonly bool[] _unlocked = new bool[BoosterCount];
-        private readonly int[] _counts = new int[BoosterCount];
+        public int Coins { get; private set; }
 
-        public int Coins { get; private set; } = StartingCoins;
+        public PlayerInventory(SaveData save)
+        {
+            Coins = save.coins;
+            _counts = save.boosters.ToDictionary(booster => booster.type, booster => booster.count);
+        }
+
+        public void WriteTo(SaveData save)
+        {
+            save.coins = Coins;
+            save.boosters = _counts.Select(pair => new SaveData.Booster { type = pair.Key, count = pair.Value }).ToList();
+        }
 
         /// <summary>The level at which a booster becomes available.</summary>
         public static int GetUnlockLevel(BoosterType type)
@@ -30,8 +42,8 @@ namespace BlockJam.Core
             }
         }
 
-        public bool IsUnlocked(BoosterType type) => _unlocked[(int)type];
-        public int GetCount(BoosterType type) => _counts[(int)type];
+        public bool IsUnlocked(BoosterType type) => _counts.ContainsKey(type);
+        public int GetCount(BoosterType type) => _counts.TryGetValue(type, out var count) ? count : 0;
 
         /// <summary>Unlocks the booster that belongs to a level and gives the first ones for free.</summary>
         public bool TryUnlock(int level, out BoosterType unlocked)
@@ -40,8 +52,7 @@ namespace BlockJam.Core
             {
                 if (GetUnlockLevel(type) != level || IsUnlocked(type))
                     continue;
-                _unlocked[(int)type] = true;
-                _counts[(int)type] = UnlockGift;
+                _counts[type] = UnlockGift;
                 unlocked = type;
                 return true;
             }
@@ -59,15 +70,15 @@ namespace BlockJam.Core
             if (!CanBuy(type))
                 return false;
             Coins -= BoosterPrice;
-            _counts[(int)type]++;
+            _counts[type]++;
             return true;
         }
 
         public bool TryUse(BoosterType type)
         {
-            if (_counts[(int)type] == 0)
+            if (GetCount(type) == 0)
                 return false;
-            _counts[(int)type]--;
+            _counts[type]--;
             return true;
         }
     }

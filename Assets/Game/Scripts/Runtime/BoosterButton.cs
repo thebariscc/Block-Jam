@@ -8,12 +8,11 @@ namespace BlockJam
     /// <summary>One of the round booster buttons: locked, owned (with a count) or for sale (with a plus).</summary>
     public sealed class BoosterButton : MonoBehaviour
     {
-        private const float SelectedScale = 1.12f;
-
         private static readonly Color DimmedColor = new Color(0.55f, 0.57f, 0.66f);
 
         [SerializeField] private BoosterType type;
         [SerializeField] private Button button;
+        [SerializeField] private GameObject selectedRing;
         [SerializeField] private GameObject icon;
         [SerializeField] private GameObject countBadge;
         [SerializeField] private Text countText;
@@ -43,8 +42,7 @@ namespace BlockJam
                 graphic.canvasRenderer.SetColor(isUsable ? Color.white : DimmedColor);
         }
 
-        public void SetSelected(BoosterType? selected) =>
-            transform.localScale = Vector3.one * (selected == type ? SelectedScale : 1f);
+        public void SetSelected(BoosterType? selected) => selectedRing.SetActive(selected == type);
 
         private void Awake() => button.onClick.AddListener(() => Clicked?.Invoke(type));
     }

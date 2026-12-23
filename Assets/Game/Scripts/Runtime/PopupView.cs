@@ -13,73 +13,79 @@ namespace BlockJam
         private const float RaySpeed = 20f;
 
         [SerializeField] private GameObject panel;
-        [SerializeField] private RectTransform content;
+        [Tooltip("Stacks everything below, so that texts and buttons that are not used leave no gap.")]
+        [SerializeField] private CanvasGroup content;
         [SerializeField] private RectTransform rays;
         [SerializeField] private Text titleText;
         [SerializeField] private Image iconImage;
         [SerializeField] private Text messageText;
         [SerializeField] private Text detailText;
-        [SerializeField] private Button mainButton;
-        [SerializeField] private Text mainButtonText;
-        [SerializeField] private GameObject amountRow;
-        [SerializeField] private Text amountText;
+        [SerializeField] private PopupButton mainButton;
+        [SerializeField] private PopupButton secondButton;
         [SerializeField] private Button closeButton;
 
         [Header("Sprites")]
         [SerializeField] private Sprite blueButton;
         [SerializeField] private Sprite greenButton;
         [SerializeField] private Sprite greyButton;
+        [SerializeField] private Sprite redButton;
         [SerializeField] private Sprite coinsIcon;
         [SerializeField] private Sprite clockIcon;
+        [SerializeField] private Sprite pauseIcon;
+        [SerializeField] private Sprite resetIcon;
         [Tooltip("In the order of BoosterType.")]
         [SerializeField] private Sprite[] boosterIcons;
-
-        private Action _onMain;
-        private Action _onClose;
 
         public bool IsOpen => panel.activeSelf;
 
         public void ShowLevelComplete(int coins, bool isLastLevel, Action onContinue)
         {
-            SetTexts(isLastLevel ? "ALL LEVELS\nCOMPLETE!" : "LEVEL\nCOMPLETE!", "", "");
-            SetButton(isLastLevel ? "Play again" : "Continue", blueButton, coins);
-            Open(coinsIcon, onContinue);
+            SetContent(coinsIcon, isLastLevel ? "ALL LEVELS\nCOMPLETE!" : "LEVEL\nCOMPLETE!");
+            mainButton.Show(isLastLevel ? "Play again" : "Continue", blueButton, () => Close(onContinue), coins);
+            Open();
         }
 
         public void ShowTimeUp(Action onRetry)
         {
-            SetTexts("TIME'S UP!", "", "");
-            SetButton("Try again", greenButton);
-            Open(clockIcon, onRetry);
+            SetContent(clockIcon, "TIME'S UP!");
+            mainButton.Show("Try again", greenButton, () => Close(onRetry));
+            Open();
         }
 
-        public void ShowPaused(Action onResume)
+        public void ShowPaused(Action onReset)
         {
-            SetTexts("PAUSED", "", "");
-            SetButton("Resume", greenButton);
-            Open(clockIcon, onResume);
+            SetContent(pauseIcon, "PAUSED");
+            mainButton.Show("Resume", greenButton, () => Close());
+            secondButton.Show("Reset", redButton, () => Close(onReset));
+            Open();
         }
 
-        public void ShowBoosterUnlocked(BoosterType type, Action onClaim)
+        // "Cancel" comes up where the pause popup has "Reset", so that tapping twice by accident
+        // does not delete anything.
+        public void ShowResetConfirmation(Action onReset, Action onCancel)
         {
-            SetTexts("NEW\nBOOSTER!", $"You have unlocked\nthe <color=#FFC629>{GetName(type)}</color>!", GetDescription(type));
-            SetButton("Claim", greenButton);
-            Open(boosterIcons[(int)type], onClaim);
+            SetContent(resetIcon, "RESET\nGAME?", "You will start again at level 1", "Your coins and boosters will be lost");
+            mainButton.Show("Cancel", blueButton, () => Close(onCancel));
+            secondButton.Show("Reset", redButton, () => Close(onReset));
+            Open();
         }
 
-        public void ShowShop(BoosterType type, int price, bool canBuy, Action onBuy, Action onClose)
+        public void ShowBoosterUnlocked(BoosterType type)
         {
-            SetTexts(GetName(type).ToUpperInvariant(), GetDescription(type), canBuy ? "" : "Not enough coins");
-            SetButton("Buy", canBuy ? greenButton : greyButton, price);
-            Open(boosterIcons[(int)type], onBuy, onClose);
-            mainButton.interactable = canBuy;
+            SetContent(GetIcon(type), "NEW\nBOOSTER!", $"You have unlocked\nthe <color=#FFC629>{GetName(type)}</color>!", GetDescription(type));
+            mainButton.Show("Claim", greenButton, () => Close());
+            Open();
         }
 
-        private void Awake()
+        public void ShowShop(BoosterType type, int price, bool canBuy, Action onBuy)
         {
-            mainButton.onClick.AddListener(() => Close(_onMain));
-            closeButton.onClick.AddListener(() => Close(_onClose));
+            SetContent(GetIcon(type), GetName(type).ToUpperInvariant(), GetDescription(type), canBuy ? "" : "Not enough coins");
+            mainButton.Show("Buy", canBuy ? greenButton : greyButton, () => Close(onBuy), price, canBuy);
+            closeButton.gameObject.SetActive(true);
+            Open();
         }
+
+        private void Awake() => closeButton.onClick.AddListener(() => Close());
 
         private void Update()
         {
@@ -87,35 +93,33 @@ namespace BlockJam
                 rays.Rotate(0f, 0f, RaySpeed * Time.unscaledDeltaTime);
         }
 
-        private void SetTexts(string title, string message, string detail)
-        {
-            titleText.text = title;
-            messageText.text = message;
-            detailText.text = detail;
-        }
-
-        private void SetButton(string label, Sprite sprite, int? amount = null)
-        {
-            mainButtonText.text = label;
-            mainButton.image.sprite = sprite;
-            mainButton.interactable = true;
-            amountRow.SetActive(amount.HasValue);
-            amountText.text = amount.ToString();
-        }
-
-        private void Open(Sprite icon, Action onMain, Action onClose = null)
+        private void SetContent(Sprite icon, string title, string message = "", string detail = "")
         {
             iconImage.sprite = icon;
-            _onMain = onMain;
-            _onClose = onClose;
-            closeButton.gameObject.SetActive(onClose != null);
+            titleText.text = title;
+            SetText(messageText, message);
+            SetText(detailText, detail);
+            secondButton.Hide();
+            closeButton.gameObject.SetActive(false);
+        }
+
+        private static void SetText(Text target, string text)
+        {
+            target.text = text;
+            target.gameObject.SetActive(text.Length > 0);
+        }
+
+        private void Open()
+        {
             panel.SetActive(true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)content.transform);
+            rays.position = iconImage.transform.position;
             StopAllCoroutines();
             StartCoroutine(Grow());
         }
 
         // Closes first, because the action may open the next popup.
-        private void Close(Action action)
+        private void Close(Action action = null)
         {
             panel.SetActive(false);
             action?.Invoke();
@@ -123,15 +127,21 @@ namespace BlockJam
 
         private IEnumerator Grow()
         {
+            // A tap meant for the board must not hit a button that has only just appeared.
+            content.interactable = false;
             for (var time = 0f; time < OpenDuration; time += Time.unscaledDeltaTime)
             {
+                // Overshoots a little before it settles.
                 var t = time / OpenDuration;
-                content.localScale = Vector3.one * (0.7f + 0.3f * Mathf.Sin(t * Mathf.PI * 0.65f) / Mathf.Sin(Mathf.PI * 0.65f));
+                content.transform.localScale = Vector3.one * (0.7f + 0.3f * Mathf.Sin(t * Mathf.PI * 0.65f) / Mathf.Sin(Mathf.PI * 0.65f));
                 yield return null;
             }
 
-            content.localScale = Vector3.one;
+            content.transform.localScale = Vector3.one;
+            content.interactable = true;
         }
+
+        private Sprite GetIcon(BoosterType type) => boosterIcons[(int)type];
 
         private static string GetName(BoosterType type)
         {
@@ -151,7 +161,7 @@ namespace BlockJam
                 case BoosterType.FreezeTimer: return $"Stops the clock for {GameController.FreezeSeconds} seconds";
                 case BoosterType.Rocket: return "Clears the block you pick";
                 case BoosterType.Hammer: return "Smashes the block you pick";
-                default: return "Clears every block of the color you pick";
+                default: return "Clears all blocks of one color";
             }
         }
     }

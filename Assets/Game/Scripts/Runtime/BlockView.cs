@@ -14,8 +14,8 @@ namespace BlockJam
         private const float OuterRadius = 0.2f;
         private const float InnerRadius = 0.16f;
         private const float Bevel = 0.08f;
-        private const float StudOffset = 0.24f;
-        private const float StudRadius = 0.155f;
+        private const float StudOffset = 0.25f;
+        private const float StudRadius = 0.152f;
         private const float StudHeight = 0.09f;
         private const float StudBevel = 0.045f;
 
