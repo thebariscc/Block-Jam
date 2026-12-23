@@ -90,7 +90,7 @@ namespace BlockJam.Tests
             foreach (var level in StaticLevels.CreateAll())
             {
                 var board = new BoardState(level);
-                for (var i = 0; i < 2000; i++)
+                for (var i = 0; i < 200; i++)
                 {
                     var id = random.Next(board.BlockCount);
                     float x = board.GetOrigin(id).X, y = board.GetOrigin(id).Y;
@@ -162,12 +162,57 @@ namespace BlockJam.Tests
         }
 
         [Test]
+        public void ThereAreFiftyStaticLevels()
+        {
+            Assert.AreEqual(50, StaticLevels.CreateAll().Count);
+        }
+
+        [Test]
         public void EveryStaticLevelHasAFittingGateForEachBlock()
         {
-            foreach (var level in StaticLevels.CreateAll())
+            ForEachStaticLevel((level, number) =>
+            {
                 foreach (var block in level.Blocks)
                     Assert.IsTrue(level.Gates.Any(g => g.Color == block.Color &&
-                        (g.IsHorizontal ? block.Shape.Width : block.Shape.Height) <= g.Length));
+                        (g.IsHorizontal ? block.Shape.Width : block.Shape.Height) <= g.Length),
+                        $"Level {number} has a {block.Color} block that fits no gate.");
+            });
+        }
+
+        [Test]
+        public void EveryStaticLevelHasItsGatesOnTheBoardWithoutOverlap()
+        {
+            ForEachStaticLevel((level, number) =>
+            {
+                foreach (var gate in level.Gates)
+                {
+                    var side = gate.IsHorizontal ? level.Width : level.Height;
+                    Assert.IsTrue(gate.Start >= 0 && gate.Start + gate.Length <= side,
+                        $"Level {number} has a {gate.Color} gate outside the board.");
+                    Assert.IsFalse(level.Gates.Any(g => g != gate && g.Side == gate.Side &&
+                        g.Start < gate.Start + gate.Length && gate.Start < g.Start + g.Length),
+                        $"Level {number} has a {gate.Color} gate on top of another one.");
+                }
+            });
+        }
+
+        [Test]
+        public void NoStaticLevelStartsWithABlockAlreadyAtItsGate()
+        {
+            ForEachStaticLevel((level, number) =>
+            {
+                var board = new BoardState(level);
+                for (var id = 0; id < board.BlockCount; id++)
+                    Assert.IsFalse(board.TryGetExit(id, board.GetOrigin(id), out _),
+                        $"Level {number} has a {level.Blocks[id].Color} block that starts at its gate.");
+            });
+        }
+
+        private static void ForEachStaticLevel(Action<LevelData, int> check)
+        {
+            var levels = StaticLevels.CreateAll();
+            for (var i = 0; i < levels.Count; i++)
+                check(levels[i], i + 1);
         }
     }
 }

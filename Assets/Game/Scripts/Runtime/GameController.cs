@@ -100,11 +100,11 @@ namespace BlockJam
             // Lets the last block finish leaving before the panel covers the board.
             yield return new WaitForSeconds(ResultDelay);
             if (_state == State.Lost)
-                hud.ShowResult("Süre doldu!", "Tekrar dene");
+                hud.ShowResult("Time's up!", "Try again");
             else if (IsLastLevel)
-                hud.ShowResult("Tüm levellar tamam!", "Başa dön");
+                hud.ShowResult("All levels complete!", "Play again");
             else
-                hud.ShowResult("Level tamam!", "Sonraki level");
+                hud.ShowResult("Level complete!", "Next level");
         }
     }
 }

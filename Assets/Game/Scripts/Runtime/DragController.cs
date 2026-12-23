@@ -10,7 +10,6 @@ namespace BlockJam
     {
         private const int None = -1;
         private const float PickTolerance = 0.4f;
-        private const float GateTolerance = 0.1f;
 
         [SerializeField] private BoardView boardView;
 
@@ -28,11 +27,11 @@ namespace BlockJam
             _blockId = None;
         }
 
-        /// <summary>Drops the held block and ignores input until the next level starts.</summary>
+        /// <summary>Puts the held block down and ignores input until the next level starts.</summary>
         public void Stop()
         {
             if (_board != null && _blockId != None)
-                Drop();
+                Place(NearestCell());
             _board = null;
         }
 
@@ -55,7 +54,7 @@ namespace BlockJam
             }
             else
             {
-                Drop();
+                Release();
             }
         }
 
@@ -77,17 +76,21 @@ namespace BlockJam
         {
             var target = pointerPosition - _grabOffset;
             _board.Slide(_blockId, ref _position.x, ref _position.y, target.x, target.y);
-
-            var origin = NearestCell();
-            if (_board.TryGetExit(_blockId, origin, out var gate) && IsTouching(gate, origin))
-                Exit(origin, gate);
-            else
-                boardView.GetBlock(_blockId).MoveTo(_position.x, _position.y, true);
+            boardView.GetBlock(_blockId).MoveTo(_position.x, _position.y, true);
         }
 
-        private void Drop()
+        // A block only leaves when it is let go at its gate, so it can be dragged past the gate freely.
+        private void Release()
         {
             var origin = NearestCell();
+            if (_board.TryGetExit(_blockId, origin, out var gate))
+                Exit(origin, gate);
+            else
+                Place(origin);
+        }
+
+        private void Place(GridPos origin)
+        {
             _board.Place(_blockId, origin);
             boardView.GetBlock(_blockId).MoveTo(origin.X, origin.Y, false);
             _blockId = None;
@@ -103,12 +106,6 @@ namespace BlockJam
         }
 
         private GridPos NearestCell() => new GridPos(Mathf.RoundToInt(_position.x), Mathf.RoundToInt(_position.y));
-
-        private bool IsTouching(Gate gate, GridPos origin)
-        {
-            var distance = gate.IsHorizontal ? _position.y - origin.Y : _position.x - origin.X;
-            return Mathf.Abs(distance) < GateTolerance;
-        }
 
         // Fingers are imprecise, so a touch just beside a block still picks it up.
         private int FindBlock(Vector2 point)
