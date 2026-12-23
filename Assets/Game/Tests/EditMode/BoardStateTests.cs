@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BlockJam.Core;
+using NUnit.Framework;
+
+namespace BlockJam.Tests
+{
+    public sealed class BoardStateTests
+    {
+        private readonly Dictionary<char, BlockColor> _colors = new Dictionary<char, BlockColor>
+        {
+            ['A'] = BlockColor.Red,
+            ['B'] = BlockColor.Blue
+        };
+
+        // Block ids follow the alphabetical order of the letters in the map: A is 0, B is 1.
+        private const int A = 0;
+        private const int B = 1;
+
+        private BoardState Board(string[] rows, params Gate[] gates) =>
+            new BoardState(LevelData.FromMap(60f, rows, _colors, gates));
+
+        [Test]
+        public void MapRowsAreReadFromTopToBottom()
+        {
+            var board = Board(new[] { "A..", "...", "..B" });
+
+            Assert.AreEqual(new GridPos(0, 2), board.GetOrigin(A));
+            Assert.AreEqual(new GridPos(2, 0), board.GetOrigin(B));
+        }
+
+        [Test]
+        public void SlideStopsAtWall()
+        {
+            var board = Board(new[] { "A..." });
+            float x = 0, y = 0;
+
+            board.Slide(A, ref x, ref y, 10f, 0f);
+
+            Assert.AreEqual(3f, x, 0.01f);
+            Assert.AreEqual(0f, y, 0.01f);
+        }
+
+        [Test]
+        public void SlideStopsAtOtherBlockEvenWhenDraggedFarPastIt()
+        {
+            var board = Board(new[] { "A..B...." });
+            float x = 0, y = 0;
+
+            board.Slide(A, ref x, ref y, 7f, 0f);
+
+            Assert.AreEqual(2f, x, 0.01f);
+        }
+
+        [Test]
+        public void SlideGoesAlongAnObstacle()
+        {
+            var board = Board(new[] { "..B", "A.B", "..." });
+            float x = 0, y = 1;
+
+            board.Slide(A, ref x, ref y, 2f, 0f);
+
+            Assert.AreEqual(2f, x, 0.01f);
+            Assert.AreEqual(0f, y, 0.01f);
+        }
+
+        [Test]
+        public void SlideLinesUpWithAOneCellGap()
+        {
+            // Two separate blocks on the right with a gap one cell high between them.
+            var cell = new BlockShape(new[] { new GridPos(0, 0) });
+            var board = new BoardState(new LevelData(3, 3, 60f, new[]
+            {
+                new BlockData(BlockColor.Red, cell, new GridPos(0, 1)),
+                new BlockData(BlockColor.Blue, cell, new GridPos(1, 0)),
+                new BlockData(BlockColor.Blue, cell, new GridPos(1, 2))
+            }, Array.Empty<Gate>()));
+            float x = 0, y = 1.3f;
+
+            board.Slide(0, ref x, ref y, 2f, 1.3f);
+
+            Assert.AreEqual(2f, x, 0.01f);
+        }
+
+        [Test]
+        public void SlideNeverEndsInsideAnotherBlock()
+        {
+            var random = new Random(1);
+            foreach (var level in StaticLevels.CreateAll())
+            {
+                var board = new BoardState(level);
+                for (var i = 0; i < 2000; i++)
+                {
+                    var id = random.Next(board.BlockCount);
+                    float x = board.GetOrigin(id).X, y = board.GetOrigin(id).Y;
+                    for (var j = 0; j < 3; j++)
+                        board.Slide(id, ref x, ref y, (float)random.NextDouble() * 10f - 2f, (float)random.NextDouble() * 10f - 2f);
+
+                    var cell = new GridPos((int)Math.Round(x), (int)Math.Round(y));
+                    Assert.IsTrue(board.CanPlace(id, cell), $"Block {id} was dropped on something at {cell}.");
+                    board.Place(id, cell);
+                }
+            }
+        }
+
+        [Test]
+        public void ExitNeedsMatchingColor()
+        {
+            var board = Board(new[] { "A.", "B." }, new Gate(BlockColor.Red, BoardSide.Left, 0, 2));
+
+            Assert.IsTrue(board.TryGetExit(A, board.GetOrigin(A), out _));
+            Assert.IsFalse(board.TryGetExit(B, board.GetOrigin(B), out _));
+        }
+
+        [Test]
+        public void ExitNeedsAGateWideEnough()
+        {
+            var narrow = Board(new[] { "AA." }, new Gate(BlockColor.Red, BoardSide.Top, 0, 1));
+            var wide = Board(new[] { "AA." }, new Gate(BlockColor.Red, BoardSide.Top, 0, 2));
+
+            Assert.IsFalse(narrow.TryGetExit(A, new GridPos(0, 0), out _));
+            Assert.IsTrue(wide.TryGetExit(A, new GridPos(0, 0), out _));
+            Assert.IsFalse(wide.TryGetExit(A, new GridPos(1, 0), out _), "Half of the block is outside the gate.");
+        }
+
+        [Test]
+        public void ExitIsBlockedByABlockInsideTheHollowOfAnL()
+        {
+            var gate = new Gate(BlockColor.Red, BoardSide.Top, 0, 2);
+            var blocked = Board(new[] { "AB", "AA" }, gate);
+            var clear = Board(new[] { "A.", "AA" }, gate);
+
+            Assert.IsFalse(blocked.TryGetExit(A, blocked.GetOrigin(A), out _));
+            Assert.IsTrue(clear.TryGetExit(A, clear.GetOrigin(A), out _));
+        }
+
+        [Test]
+        public void BoardIsClearedWhenEveryBlockHasLeft()
+        {
+            var board = Board(new[] { "AB" });
+
+            board.Remove(A);
+            Assert.IsFalse(board.IsCleared);
+            Assert.AreEqual(-1, board.BlockAt(new GridPos(0, 0)));
+
+            board.Remove(B);
+            Assert.IsTrue(board.IsCleared);
+        }
+
+        [Test]
+        public void OverlappingBlocksAreRejected()
+        {
+            var cell = new BlockShape(new[] { new GridPos(0, 0) });
+            var blocks = new[]
+            {
+                new BlockData(BlockColor.Red, cell, new GridPos(0, 0)),
+                new BlockData(BlockColor.Blue, cell, new GridPos(0, 0))
+            };
+
+            Assert.Throws<ArgumentException>(() => new BoardState(new LevelData(2, 2, 60f, blocks, Array.Empty<Gate>())));
+        }
+
+        [Test]
+        public void EveryStaticLevelHasAFittingGateForEachBlock()
+        {
+            foreach (var level in StaticLevels.CreateAll())
+                foreach (var block in level.Blocks)
+                    Assert.IsTrue(level.Gates.Any(g => g.Color == block.Color &&
+                        (g.IsHorizontal ? block.Shape.Width : block.Shape.Height) <= g.Length));
+        }
+    }
+}

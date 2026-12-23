@@ -1,0 +1,7 @@
+{
+    "name": "BlockJam.Core",
+    "rootNamespace": "BlockJam.Core",
+    "references": [],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}
