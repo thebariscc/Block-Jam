@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BlockJam.Core;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace BlockJam
 {
@@ -31,11 +32,19 @@ namespace BlockJam
         private readonly List<BlockView> _blocks = new List<BlockView>();
         private readonly List<Mesh> _meshes = new List<Mesh>();
         private readonly Vector3[] _areaCorners = new Vector3[4];
+        private Material _outlineMaterial;
         private Transform _content;
         private ShardEmitter _shards;
         private TargetMarks _targets;
         private LevelData _level;
         private Rect _framedArea;
+
+        private void Awake()
+        {
+            _outlineMaterial = new Material(baseMaterial) { color = Palette.HeldOutline };
+            _outlineMaterial.SetFloat("_Backdrop", 1f);
+            _outlineMaterial.SetFloat("_ZTest", (float)CompareFunction.Always);
+        }
 
         public void Build(LevelData level)
         {
@@ -64,7 +73,7 @@ namespace BlockJam
         public void AddBlock(BlockColor color, BlockShape shape, GridPos origin)
         {
             var block = AddChild<BlockView>($"Block {color}");
-            block.Build(shape, GetMaterial(Palette.Of(color)));
+            block.Build(shape, GetMaterial(Palette.Of(color)), _outlineMaterial);
             block.SnapTo(origin.X, origin.Y);
             _blocks.Add(block);
         }
@@ -127,6 +136,7 @@ namespace BlockJam
             Clear();
             foreach (var material in _materials.Values)
                 Destroy(material);
+            Destroy(_outlineMaterial);
         }
 
         private void Clear()

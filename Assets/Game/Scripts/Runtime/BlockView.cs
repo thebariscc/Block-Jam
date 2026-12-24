@@ -19,6 +19,7 @@ namespace BlockJam
         private const float StudOffset = 0.25f;
         private const float StudRadius = 0.152f;
         private const float StudBevel = 0.045f;
+        private const float OutlineWidth = 0.055f;
 
         private const float LiftHeight = 0.2f;
         private const float FollowSpeed = 30f;
@@ -29,13 +30,15 @@ namespace BlockJam
         private static readonly int ClipPlane = Shader.PropertyToID("_ClipPlane");
 
         private Mesh _mesh;
+        private Mesh _outlineMesh;
+        private MeshRenderer _outline;
         private Material _material;
         private Material _exitMaterial;
         private BlockShape _shape;
         private Vector3 _target;
         private bool _isLeaving;
 
-        public void Build(BlockShape shape, Material material)
+        public void Build(BlockShape shape, Material material, Material outlineMaterial)
         {
             _shape = shape;
             _material = material;
@@ -57,6 +60,7 @@ namespace BlockJam
             _mesh = builder.ToMesh("Block");
             GetComponent<MeshFilter>().sharedMesh = _mesh;
             GetComponent<MeshRenderer>().sharedMaterial = material;
+            BuildOutline(outlineMaterial);
         }
 
         public void SnapTo(float x, float y)
@@ -65,12 +69,18 @@ namespace BlockJam
             transform.localPosition = _target;
         }
 
-        public void MoveTo(float x, float y, bool lifted) => _target = new Vector3(x, lifted ? LiftHeight : 0f, y);
+        /// <param name="held">Whether a finger is on the block. It is lifted and outlined meanwhile.</param>
+        public void MoveTo(float x, float y, bool held)
+        {
+            _target = new Vector3(x, held ? LiftHeight : 0f, y);
+            ShowOutline(held);
+        }
 
         /// <summary>Pushes the block into a gate, where it breaks into shards, then destroys it.</summary>
         public void Exit(GridPos origin, Gate gate, ShardEmitter shards)
         {
             _isLeaving = true;
+            ShowOutline(false);
             var outward = new Vector3(gate.Outward.X, 0f, gate.Outward.Y);
             var size = gate.IsHorizontal ? _shape.Height : _shape.Width;
             var start = new Vector3(origin.X, 0f, origin.Y);
@@ -97,6 +107,33 @@ namespace BlockJam
             StartCoroutine(PopRoutine());
         }
 
+        // The same block, a little bigger on every side.
+        private void BuildOutline(Material material)
+        {
+            var builder = new SolidMeshBuilder();
+            var edge = Outline.Cells(_shape, Inset - OutlineWidth, OuterRadius + OutlineWidth, InnerRadius - OutlineWidth);
+            builder.AddSolid(edge, 0f, Height + OutlineWidth, Bevel + OutlineWidth);
+            _outlineMesh = builder.ToMesh("Outline");
+
+            var child = new GameObject("Outline", typeof(MeshFilter), typeof(MeshRenderer));
+            child.transform.SetParent(transform, false);
+            child.GetComponent<MeshFilter>().sharedMesh = _outlineMesh;
+            _outline = child.GetComponent<MeshRenderer>();
+            _outline.sharedMaterial = material;
+            _outline.sortingOrder = 1;
+            _outline.enabled = false;
+        }
+
+        // The outline is drawn over the rest of the board and then the block over the outline, so
+        // that the whole rim stays visible, even next to a wall.
+        private void ShowOutline(bool isVisible)
+        {
+            if (_outline.enabled == isVisible)
+                return;
+            _outline.enabled = isVisible;
+            GetComponent<MeshRenderer>().sortingOrder = isVisible ? 2 : 0;
+        }
+
         private void Update()
         {
             if (_isLeaving)
@@ -108,6 +145,7 @@ namespace BlockJam
         private void OnDestroy()
         {
             Destroy(_mesh);
+            Destroy(_outlineMesh);
             if (_exitMaterial != null)
                 Destroy(_exitMaterial);
         }
