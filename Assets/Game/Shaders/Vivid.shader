@@ -6,8 +6,14 @@ Shader "Block Jam/Vivid"
     {
         [MainColor] _BaseColor ("Color", Color) = (1, 1, 1, 1)
         _ClipPlane ("Clip Plane (normal, distance)", Vector) = (0, 0, 0, 1)
-        [Toggle] _Backdrop ("Backdrop (one color, behind whatever is drawn next)", Float) = 0
+
+        // Only the outline of the held block changes these, see BoardView.
+        [Toggle] _Flat ("One Color on All Sides", Float) = 0
         [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("Depth Test", Float) = 4
+        [Toggle] _ZWrite ("Depth Write", Float) = 1
+        [Enum(UnityEngine.Rendering.ColorWriteMask)] _ColorMask ("Color Mask", Float) = 15
+        [Enum(UnityEngine.Rendering.CompareFunction)] _StencilTest ("Stencil Test", Float) = 8
+        [Enum(UnityEngine.Rendering.StencilOp)] _StencilWrite ("Stencil Write", Float) = 0
     }
 
     SubShader
@@ -18,6 +24,14 @@ Shader "Block Jam/Vivid"
         {
             Tags { "LightMode" = "UniversalForward" }
             ZTest [_ZTest]
+            ZWrite [_ZWrite]
+            ColorMask [_ColorMask]
+            Stencil
+            {
+                Ref 1
+                Comp [_StencilTest]
+                Pass [_StencilWrite]
+            }
 
             HLSLPROGRAM
             #pragma vertex Vert
@@ -27,7 +41,7 @@ Shader "Block Jam/Vivid"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
                 float4 _ClipPlane;
-                half _Backdrop;
+                half _Flat;
             CBUFFER_END
 
             struct Attributes
@@ -49,14 +63,6 @@ Shader "Block Jam/Vivid"
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-
-                // Keeps its place on the screen but counts as further away than a block is tall.
-                if (_Backdrop > 0.5)
-                {
-                    float3 behindWS = output.positionWS - GetWorldSpaceNormalizeViewDir(output.positionWS);
-                    float4 behindCS = TransformWorldToHClip(behindWS);
-                    output.positionCS.z = behindCS.z / behindCS.w * output.positionCS.w;
-                }
                 return output;
             }
 
@@ -67,7 +73,7 @@ Shader "Block Jam/Vivid"
 
                 // 1 on flat tops, more on edges facing the top of the screen, less on the front.
                 const half3 lightDirection = half3(-0.15, 0.75, 0.55);
-                half tone = lerp(dot(normalize(input.normalWS), lightDirection) / lightDirection.y, 1.0, _Backdrop);
+                half tone = lerp(dot(normalize(input.normalWS), lightDirection) / lightDirection.y, 1.0, _Flat);
                 half3 color = _BaseColor.rgb * lerp(half3(0.42, 0.40, 0.50), 1.0, saturate(tone));
                 color = lerp(color, 1.0, saturate(tone - 1.0) * 1.2);
                 return half4(color, 1.0);

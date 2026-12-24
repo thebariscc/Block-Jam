@@ -33,6 +33,7 @@ namespace BlockJam
         private readonly List<Mesh> _meshes = new List<Mesh>();
         private readonly Vector3[] _areaCorners = new Vector3[4];
         private Material _outlineMaterial;
+        private Material _maskMaterial;
         private Transform _content;
         private ShardEmitter _shards;
         private TargetMarks _targets;
@@ -41,9 +42,15 @@ namespace BlockJam
 
         private void Awake()
         {
-            _outlineMaterial = new Material(baseMaterial) { color = Palette.HeldOutline };
-            _outlineMaterial.SetFloat("_Backdrop", 1f);
-            _outlineMaterial.SetFloat("_ZTest", (float)CompareFunction.Always);
+            // Drawn after everything else on the board: first the mask marks where the held block is,
+            // seen or not, then the outline covers all but the marked part.
+            _maskMaterial = CreateOverlay(1);
+            _maskMaterial.SetFloat("_ColorMask", 0f);
+            _maskMaterial.SetFloat("_StencilWrite", (float)StencilOp.Replace);
+            _outlineMaterial = CreateOverlay(2);
+            _outlineMaterial.color = Palette.HeldOutline;
+            _outlineMaterial.SetFloat("_Flat", 1f);
+            _outlineMaterial.SetFloat("_StencilTest", (float)CompareFunction.NotEqual);
         }
 
         public void Build(LevelData level)
@@ -73,7 +80,7 @@ namespace BlockJam
         public void AddBlock(BlockColor color, BlockShape shape, GridPos origin)
         {
             var block = AddChild<BlockView>($"Block {color}");
-            block.Build(shape, GetMaterial(Palette.Of(color)), _outlineMaterial);
+            block.Build(shape, GetMaterial(Palette.Of(color)), _maskMaterial, _outlineMaterial);
             block.SnapTo(origin.X, origin.Y);
             _blocks.Add(block);
         }
@@ -85,7 +92,7 @@ namespace BlockJam
         public void BreakBlock(int id, BlockColor color, GridPos cell)
         {
             Destroy(_blocks[id].gameObject);
-            _shards.Break(new Vector3(cell.X + 0.5f, BlockView.Height, cell.Y + 0.5f), Vector3.zero, GetMaterial(Palette.Of(color)));
+            _shards.Scatter(new Vector3(cell.X + 0.5f, BlockView.Height, cell.Y + 0.5f), GetMaterial(Palette.Of(color)));
         }
 
         /// <summary>Puts a crosshair on every given cell.</summary>
@@ -136,6 +143,7 @@ namespace BlockJam
             Clear();
             foreach (var material in _materials.Values)
                 Destroy(material);
+            Destroy(_maskMaterial);
             Destroy(_outlineMaterial);
         }
 
@@ -280,6 +288,15 @@ namespace BlockJam
             _meshes.Add(mesh);
             part.GetComponent<MeshFilter>().sharedMesh = mesh;
             part.GetComponent<MeshRenderer>().sharedMaterial = GetMaterial(color);
+        }
+
+        // A material that ignores what is in front of it and leaves no trace for the rest.
+        private Material CreateOverlay(int order)
+        {
+            var material = new Material(baseMaterial) { renderQueue = (int)RenderQueue.Geometry + order };
+            material.SetFloat("_ZTest", (float)CompareFunction.Always);
+            material.SetFloat("_ZWrite", 0f);
+            return material;
         }
 
         private Material GetMaterial(Color color)

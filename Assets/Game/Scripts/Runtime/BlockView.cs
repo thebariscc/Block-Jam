@@ -21,7 +21,7 @@ namespace BlockJam
         private const float StudBevel = 0.045f;
         private const float OutlineWidth = 0.055f;
 
-        private const float LiftHeight = 0.2f;
+        private const float LiftHeight = 0.07f;
         private const float FollowSpeed = 30f;
         private const float ExitSpeed = 7f;
         private const float DropSpeed = 4f;
@@ -33,15 +33,17 @@ namespace BlockJam
         private Mesh _outlineMesh;
         private MeshRenderer _outline;
         private Material _material;
+        private Material _maskMaterial;
         private Material _exitMaterial;
         private BlockShape _shape;
         private Vector3 _target;
         private bool _isLeaving;
 
-        public void Build(BlockShape shape, Material material, Material outlineMaterial)
+        public void Build(BlockShape shape, Material material, Material maskMaterial, Material outlineMaterial)
         {
             _shape = shape;
             _material = material;
+            _maskMaterial = maskMaterial;
 
             var builder = new SolidMeshBuilder();
             builder.AddSolid(Outline.Cells(shape, Inset, OuterRadius, InnerRadius), 0f, Height, Bevel);
@@ -120,18 +122,18 @@ namespace BlockJam
             child.GetComponent<MeshFilter>().sharedMesh = _outlineMesh;
             _outline = child.GetComponent<MeshRenderer>();
             _outline.sharedMaterial = material;
-            _outline.sortingOrder = 1;
             _outline.enabled = false;
         }
 
-        // The outline is drawn over the rest of the board and then the block over the outline, so
-        // that the whole rim stays visible, even next to a wall.
+        // The outline goes all the way around the block, also where a wall or another block hides it.
         private void ShowOutline(bool isVisible)
         {
             if (_outline.enabled == isVisible)
                 return;
             _outline.enabled = isVisible;
-            GetComponent<MeshRenderer>().sortingOrder = isVisible ? 2 : 0;
+
+            // With a second material the block is drawn once more, into the mask.
+            GetComponent<MeshRenderer>().sharedMaterials = isVisible ? new[] { _material, _maskMaterial } : new[] { _material };
         }
 
         private void Update()
@@ -169,7 +171,7 @@ namespace BlockJam
                     var center = new Vector3(position.x, 0f, position.z) + cells[i];
                     if (Vector3.Dot(center - edge, outward) < 0f)
                         continue;
-                    shards.Break(center, outward, _material);
+                    shards.ThrowTowards(center, outward, _material);
                     cells.RemoveAt(i);
                 }
 

@@ -33,14 +33,11 @@ namespace BlockJam.Tests
         [Test]
         public void BuyingABoosterCosts1400Coins()
         {
-            var inventory = new PlayerInventory(new SaveData());
+            var inventory = new PlayerInventory(new SaveData { coins = 1360 });
             inventory.TryUnlock(8, out _);
-            while (inventory.Coins < 1400)
-            {
-                Assert.IsFalse(inventory.TryBuy(BoosterType.Rocket));
-                inventory.CollectLevelReward();
-            }
+            Assert.IsFalse(inventory.TryBuy(BoosterType.Rocket));
 
+            inventory.CollectLevelReward();
             Assert.AreEqual(1400, inventory.Coins);
             Assert.IsTrue(inventory.TryBuy(BoosterType.Rocket));
             Assert.AreEqual(0, inventory.Coins);
@@ -50,9 +47,7 @@ namespace BlockJam.Tests
         [Test]
         public void ALockedBoosterCannotBeBought()
         {
-            var inventory = new PlayerInventory(new SaveData());
-            while (inventory.Coins < 1400)
-                inventory.CollectLevelReward();
+            var inventory = new PlayerInventory(new SaveData { coins = 1400 });
 
             Assert.IsFalse(inventory.TryBuy(BoosterType.Hammer));
             Assert.AreEqual(1400, inventory.Coins);
@@ -82,7 +77,7 @@ namespace BlockJam.Tests
         [Test]
         public void ClosingTheGameKeepsEverything()
         {
-            var inventory = new PlayerInventory(new SaveData());
+            var inventory = new PlayerInventory(new SaveData { coins = 400 });
             inventory.TryUnlock(6, out _);
             inventory.TryUnlock(8, out _);
             inventory.TryUse(BoosterType.Rocket);

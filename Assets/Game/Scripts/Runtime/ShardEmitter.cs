@@ -7,11 +7,19 @@ namespace BlockJam
     public sealed class ShardEmitter : MonoBehaviour
     {
         private const int ShardsPerCell = 14;
+
+        // When they fly apart on the spot.
         private const float SpreadSpeed = 6f;
-        private const float MinPushSpeed = 0.5f;
-        private const float MaxPushSpeed = 3f;
         private const float MinUpSpeed = 3f;
         private const float MaxUpSpeed = 6.5f;
+
+        // When they are shot out of a gate. They stay low, because high up they would seem to be
+        // above the board again.
+        private const float MinShotSpeed = 2f;
+        private const float MaxShotSpeed = 6.5f;
+        private const float MaxSideSpeed = 1.5f;
+        private const float MaxHopSpeed = 2.5f;
+
         private const float SpinSpeed = 9f;
         private const float Gravity = 16f;
 
@@ -19,24 +27,40 @@ namespace BlockJam
         private readonly Dictionary<Material, ParticleSystem> _systems = new Dictionary<Material, ParticleSystem>();
         private Mesh _mesh;
 
-        /// <summary>Breaks one cell of a block.</summary>
+        /// <summary>Breaks one cell of a block on the spot.</summary>
         /// <param name="center">Middle of the cell, relative to this object.</param>
-        /// <param name="push">The direction the shards are pushed in, or zero to throw them all around.</param>
-        public void Break(Vector3 center, Vector3 push, Material material)
+        public void Scatter(Vector3 center, Material material)
         {
-            var system = GetSystem(material);
             for (var i = 0; i < ShardsPerCell; i++)
             {
                 var offset = new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(-0.2f, 0.1f), Random.Range(-0.4f, 0.4f));
-                var velocity = offset * SpreadSpeed + push * Random.Range(MinPushSpeed, MaxPushSpeed);
+                var velocity = offset * SpreadSpeed;
                 velocity.y = Random.Range(MinUpSpeed, MaxUpSpeed);
-                system.Emit(new ParticleSystem.EmitParams { position = center + offset, velocity = velocity }, 1);
+                Emit(center + offset, velocity, material);
+            }
+        }
+
+        /// <summary>Breaks one cell of a block and shoots all of it in one direction.</summary>
+        /// <param name="center">Middle of the cell, relative to this object. No shard starts behind it.</param>
+        public void ThrowTowards(Vector3 center, Vector3 direction, Material material)
+        {
+            var side = Vector3.Cross(Vector3.up, direction);
+            for (var i = 0; i < ShardsPerCell; i++)
+            {
+                var offset = direction * Random.Range(0f, 0.4f) + side * Random.Range(-0.4f, 0.4f) + Vector3.up * Random.Range(-0.1f, 0.1f);
+                var velocity = direction * Random.Range(MinShotSpeed, MaxShotSpeed)
+                    + side * Random.Range(-MaxSideSpeed, MaxSideSpeed)
+                    + Vector3.up * Random.Range(0f, MaxHopSpeed);
+                Emit(center + offset, velocity, material);
             }
         }
 
         private void Awake() => _mesh = CreateMesh();
 
         private void OnDestroy() => Destroy(_mesh);
+
+        private void Emit(Vector3 position, Vector3 velocity, Material material) =>
+            GetSystem(material).Emit(new ParticleSystem.EmitParams { position = position, velocity = velocity }, 1);
 
         private ParticleSystem GetSystem(Material material)
         {
@@ -50,7 +74,7 @@ namespace BlockJam
             var system = new GameObject(material.name).AddComponent<ParticleSystem>();
             system.transform.SetParent(transform, false);
 
-            // Only Break makes particles.
+            // Only Emit makes particles.
             var emission = system.emission;
             emission.enabled = false;
 
