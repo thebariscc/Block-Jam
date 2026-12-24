@@ -47,6 +47,23 @@ namespace BlockJam
             }
         }
 
+        /// <summary>Adds a flat ring along the inside of an outline.</summary>
+        public void AddBand(Outline outline, float from, float to, float height)
+        {
+            const float up = 0.5f * Mathf.PI;
+            Connect(AddRing(outline, from, height, up), AddRing(outline, to, height, up), outline.Points.Count);
+        }
+
+        /// <summary>Closes a convex piece from below, for pieces that can be seen from every side.</summary>
+        public void AddUnderside(Outline outline, float height)
+        {
+            var first = _vertices.Count;
+            foreach (var point in outline.Points)
+                AddVertex(point.Position, height, Vector3.down);
+            for (var i = 1; i < outline.Points.Count - 1; i++)
+                AddTriangle(first, first + i + 1, first + i);
+        }
+
         public void AddTriangleFace(Vector2 a, Vector2 b, Vector2 c, float height)
         {
             var first = _vertices.Count;
@@ -56,13 +73,14 @@ namespace BlockJam
             AddTriangle(first, first + 1, first + 2);
         }
 
-        public Mesh ToMesh(string name)
+        /// <param name="isReadable">Particles need a mesh that stays in memory, everything else does not.</param>
+        public Mesh ToMesh(string name, bool isReadable = false)
         {
             var mesh = new Mesh { name = name };
             mesh.SetVertices(_vertices);
             mesh.SetNormals(_normals);
             mesh.SetTriangles(_triangles, 0);
-            mesh.UploadMeshData(true);
+            mesh.UploadMeshData(!isReadable);
             return mesh;
         }
 

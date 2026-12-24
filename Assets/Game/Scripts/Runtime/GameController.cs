@@ -41,6 +41,7 @@ namespace BlockJam
         private float _freezeLeft;
 
         private bool IsPlaying => _state == State.Playing || _state == State.SelectingBlock;
+        private bool IsOver => _state == State.Won || _state == State.Lost;
 
         private void Awake()
         {
@@ -51,7 +52,7 @@ namespace BlockJam
             Restore(SaveStorage.Load());
             dragController.BlockPicked += OnBlockPicked;
             dragController.BlockExited += FinishIfCleared;
-            dragController.BlockSelected += OnBlockSelected;
+            dragController.CellSelected += OnCellSelected;
             hud.RestartClicked += LoadLevel;
             hud.PauseClicked += Pause;
             hud.BoosterClicked += OnBoosterClicked;
@@ -118,10 +119,7 @@ namespace BlockJam
 
             if (_inventory.TryUnlock(_levelIndex + 1, out var unlocked))
                 popup.ShowBoosterUnlocked(unlocked);
-            hud.ShowInventory(_inventory);
             Save();
-
-            // Comes after the inventory, because icons that are still hidden cannot be dimmed.
             SetState(State.WaitingForFirstMove);
 
             if (_levelIndex == 0)
@@ -151,9 +149,17 @@ namespace BlockJam
         {
             _state = state;
             dragController.IsSelecting = state == State.SelectingBlock;
-            hud.SetPlaying(IsPlaying);
-            hud.ShowSelection(state == State.SelectingBlock ? _selectedBooster : (BoosterType?)null);
+            ShowInventory();
+
+            var waitingBooster = state == State.SelectingBlock ? _selectedBooster : (BoosterType?)null;
+            hud.ShowSelection(waitingBooster);
+            if (waitingBooster == BoosterType.Rocket)
+                boardView.ShowTargets(_board.GetTakenCells());
+            else
+                boardView.HideTargets();
         }
+
+        private void ShowInventory() => hud.ShowInventory(_inventory, IsPlaying, !IsOver);
 
         private void ShowTime() => hud.ShowTime(_timeLeft, _freezeLeft > 0f);
 
@@ -166,7 +172,7 @@ namespace BlockJam
 
         private void Pause()
         {
-            if (_state != State.Won && _state != State.Lost)
+            if (!IsOver)
                 popup.ShowPaused(() => popup.ShowResetConfirmation(ResetGame, Pause));
         }
 
@@ -199,13 +205,16 @@ namespace BlockJam
             }
         }
 
-        private void OnBlockSelected(int id)
+        private void OnCellSelected(GridPos cell)
         {
+            var id = _board.BlockAt(cell);
             UseBooster(_selectedBooster);
-            if (_selectedBooster == BoosterType.ColorVacuum)
-                ClearColor(_board.GetColor(id));
-            else
+            if (_selectedBooster == BoosterType.Rocket)
+                DestroyCell(id, cell);
+            else if (_selectedBooster == BoosterType.Hammer)
                 ClearBlock(id);
+            else
+                ClearColor(_board.GetColor(id));
 
             SetState(State.Playing);
             FinishIfCleared();
@@ -215,20 +224,30 @@ namespace BlockJam
         {
             if (!_inventory.TryUse(type))
                 throw new InvalidOperationException($"There is no {type} left.");
-            hud.ShowInventory(_inventory);
+            ShowInventory();
             Save();
         }
 
         private void OpenShop(BoosterType type)
         {
-            popup.ShowShop(type, PlayerInventory.BoosterPrice, _inventory.CanBuy(type), Buy);
+            popup.ShowShop(type, PlayerInventory.BoosterPrice, _inventory.Coins, Buy);
 
             void Buy()
             {
                 _inventory.TryBuy(type);
-                hud.ShowInventory(_inventory);
+                ShowInventory();
                 Save();
             }
+        }
+
+        private void DestroyCell(int id, GridPos cell)
+        {
+            var firstPiece = _board.BlockCount;
+            _board.DestroyCell(cell);
+            boardView.BreakBlock(id, _board.GetColor(id), cell);
+            for (var piece = firstPiece; piece < _board.BlockCount; piece++)
+                boardView.AddBlock(_board.GetColor(piece), _board.GetShape(piece), _board.GetOrigin(piece));
+            Haptics.Play(HapticType.Shatter);
         }
 
         private void ClearColor(BlockColor color)

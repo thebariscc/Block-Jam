@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using BlockJam.Core;
 using UnityEngine;
 
@@ -9,6 +10,7 @@ namespace BlockJam
     public sealed class BlockView : MonoBehaviour
     {
         public const float Height = 0.5f;
+        public const float StudHeight = 0.09f;
 
         private const float Inset = 0.02f;
         private const float OuterRadius = 0.2f;
@@ -16,18 +18,18 @@ namespace BlockJam
         private const float Bevel = 0.08f;
         private const float StudOffset = 0.25f;
         private const float StudRadius = 0.152f;
-        private const float StudHeight = 0.09f;
         private const float StudBevel = 0.045f;
 
         private const float LiftHeight = 0.2f;
         private const float FollowSpeed = 30f;
-        private const float ExitSpeed = 9f;
+        private const float ExitSpeed = 7f;
         private const float DropSpeed = 4f;
         private const float PopDuration = 0.22f;
 
         private static readonly int ClipPlane = Shader.PropertyToID("_ClipPlane");
 
         private Mesh _mesh;
+        private Material _material;
         private Material _exitMaterial;
         private BlockShape _shape;
         private Vector3 _target;
@@ -36,6 +38,7 @@ namespace BlockJam
         public void Build(BlockShape shape, Material material)
         {
             _shape = shape;
+            _material = material;
 
             var builder = new SolidMeshBuilder();
             builder.AddSolid(Outline.Cells(shape, Inset, OuterRadius, InnerRadius), 0f, Height, Bevel);
@@ -64,8 +67,8 @@ namespace BlockJam
 
         public void MoveTo(float x, float y, bool lifted) => _target = new Vector3(x, lifted ? LiftHeight : 0f, y);
 
-        /// <summary>Slides the block out through a gate, hiding whatever has left the board, then destroys it.</summary>
-        public void Exit(GridPos origin, Gate gate)
+        /// <summary>Pushes the block into a gate, where it breaks into shards, then destroys it.</summary>
+        public void Exit(GridPos origin, Gate gate, ShardEmitter shards)
         {
             _isLeaving = true;
             var outward = new Vector3(gate.Outward.X, 0f, gate.Outward.Y);
@@ -81,9 +84,10 @@ namespace BlockJam
             var normal = transform.parent.TransformDirection(outward);
             var limit = Vector3.Dot(transform.parent.TransformPoint(edge), normal);
 
+            // A copy, because the plane must not cut the shards or the other blocks of this colour.
             _exitMaterial = GetComponent<MeshRenderer>().material;
             _exitMaterial.SetVector(ClipPlane, new Vector4(normal.x, normal.y, normal.z, limit));
-            StartCoroutine(ExitRoutine(start + outward * size));
+            StartCoroutine(ExitRoutine(start + outward * size, edge, outward, shards));
         }
 
         /// <summary>Removes the block on the spot, for boosters.</summary>
@@ -108,8 +112,9 @@ namespace BlockJam
                 Destroy(_exitMaterial);
         }
 
-        private IEnumerator ExitRoutine(Vector3 end)
+        private IEnumerator ExitRoutine(Vector3 end, Vector3 edge, Vector3 outward, ShardEmitter shards)
         {
+            var cells = _shape.Cells.Select(cell => new Vector3(cell.X + 0.5f, Height, cell.Y + 0.5f)).ToList();
             while (transform.localPosition != end)
             {
                 // Lands at once so that it fits under the top of the gate.
@@ -119,6 +124,17 @@ namespace BlockJam
                 position = Vector3.MoveTowards(position, end, ExitSpeed * Time.deltaTime);
                 position.y = height;
                 transform.localPosition = position;
+
+                // A cell breaks when its middle reaches the gate.
+                for (var i = cells.Count - 1; i >= 0; i--)
+                {
+                    var center = new Vector3(position.x, 0f, position.z) + cells[i];
+                    if (Vector3.Dot(center - edge, outward) < 0f)
+                        continue;
+                    shards.Break(center, outward, _material);
+                    cells.RemoveAt(i);
+                }
+
                 yield return null;
             }
 

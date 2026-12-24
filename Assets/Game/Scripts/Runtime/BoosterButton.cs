@@ -22,24 +22,27 @@ namespace BlockJam
 
         public event Action<BoosterType> Clicked;
 
-        public void Show(PlayerInventory inventory)
+        /// <summary>
+        /// Boosters only work while the clock is running and look darker otherwise. One that has run
+        /// out can be bought before the first move as well.
+        /// </summary>
+        public void Show(PlayerInventory inventory, bool canUse, bool canBuy)
         {
             var isUnlocked = inventory.IsUnlocked(type);
             var count = inventory.GetCount(type);
+            var isForSale = isUnlocked && count == 0;
             icon.SetActive(isUnlocked);
             lockGroup.SetActive(!isUnlocked);
             lockText.text = $"Lv.{PlayerInventory.GetUnlockLevel(type)}";
             countBadge.SetActive(isUnlocked && count > 0);
             countText.text = count.ToString();
-            plusBadge.SetActive(isUnlocked && count == 0);
-        }
+            plusBadge.SetActive(isForSale);
 
-        /// <summary>Boosters only work while the clock is running and look darker otherwise.</summary>
-        public void SetUsable(bool isUsable)
-        {
-            button.interactable = isUsable;
+            // Comes last, because parts that are still hidden cannot be dimmed.
+            var isActive = isForSale ? canBuy : canUse;
+            button.interactable = isActive;
             foreach (var graphic in GetComponentsInChildren<Graphic>(true))
-                graphic.canvasRenderer.SetColor(isUsable ? Color.white : DimmedColor);
+                graphic.canvasRenderer.SetColor(isActive ? Color.white : DimmedColor);
         }
 
         public void SetSelected(BoosterType? selected) => selectedRing.SetActive(selected == type);

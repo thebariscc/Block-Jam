@@ -26,9 +26,9 @@ namespace BlockJam
 
         public event Action BlockPicked;
         public event Action BlockExited;
-        public event Action<int> BlockSelected;
+        public event Action<GridPos> CellSelected;
 
-        /// <summary>While on, a touch reports the block under it instead of dragging it.</summary>
+        /// <summary>While on, a touch reports the cell of a block under it instead of dragging the block.</summary>
         public bool IsSelecting { get; set; }
 
         /// <summary>Ignores input, for example while a popup covers the board.</summary>
@@ -93,16 +93,15 @@ namespace BlockJam
         {
             if (!press.wasPressedThisFrame || !boardView.TryScreenToBoard(pointer.ReadValue(), out var position))
                 return false;
-            var id = FindBlock(position);
-            if (id == None)
+            if (!TryFindBlock(position, out var cell))
                 return false;
 
             _press = press;
             _pointer = pointer;
             if (IsSelecting)
-                BlockSelected?.Invoke(id);
+                CellSelected?.Invoke(cell);
             else
-                Pick(id, position);
+                Pick(_board.BlockAt(cell), position);
             return true;
         }
 
@@ -132,7 +131,7 @@ namespace BlockJam
             var origin = NearestCell();
             if (_board.TryGetExit(_blockId, origin, out var gate))
             {
-                Haptics.Play(HapticType.Success);
+                Haptics.Play(HapticType.Shatter);
                 Exit(origin, gate);
             }
             else
@@ -158,7 +157,7 @@ namespace BlockJam
         private void Exit(GridPos origin, Gate gate)
         {
             _board.Remove(_blockId);
-            boardView.GetBlock(_blockId).Exit(origin, gate);
+            boardView.ExitBlock(_blockId, origin, gate);
             _blockId = None;
             BlockExited?.Invoke();
         }
@@ -166,18 +165,18 @@ namespace BlockJam
         private GridPos NearestCell() => new GridPos(Mathf.RoundToInt(_position.x), Mathf.RoundToInt(_position.y));
 
         // Fingers are imprecise, so a touch just beside a block still picks it up.
-        private int FindBlock(Vector2 point)
+        private bool TryFindBlock(Vector2 point, out GridPos cell)
         {
-            var id = BlockAt(point);
-            for (var i = 0; id == None && i < 8; i++)
+            cell = CellAt(point);
+            for (var i = 0; _board.BlockAt(cell) == None && i < 8; i++)
             {
                 var angle = i * Mathf.PI / 4f;
-                id = BlockAt(point + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * PickTolerance);
+                cell = CellAt(point + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * PickTolerance);
             }
 
-            return id;
+            return _board.BlockAt(cell) != None;
         }
 
-        private int BlockAt(Vector2 point) => _board.BlockAt(new GridPos(Mathf.FloorToInt(point.x), Mathf.FloorToInt(point.y)));
+        private static GridPos CellAt(Vector2 point) => new GridPos(Mathf.FloorToInt(point.x), Mathf.FloorToInt(point.y));
     }
 }

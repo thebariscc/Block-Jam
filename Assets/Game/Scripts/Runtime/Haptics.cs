@@ -9,10 +9,10 @@ namespace BlockJam
     {
         Light,
         Medium,
-        Success
+        Shatter
     }
 
-    /// <summary>Short taps under the finger, made by the iPhone's Taptic Engine. Silent in the Editor.</summary>
+    /// <summary>Taps and crackles under the finger, made by the iPhone's Taptic Engine. Silent in the Editor.</summary>
     public static class Haptics
     {
         public static void Play(HapticType type) => BlockJamPlayHaptic((int)type);

@@ -11,10 +11,13 @@ namespace BlockJam.Core
     /// </summary>
     public static class StaticLevels
     {
+        // The same for every level for now.
+        private const int TimeLimitSeconds = 120;
+
         public static IReadOnlyList<LevelData> CreateAll() => new[]
         {
             // 1: 3 drags
-            Level(75, "RBG", "Red Top 2 2, Blue Left 1 2, Green Right 2 2",
+            Level("RBG", "Red Top 2 2, Blue Left 1 2, Green Right 2 2",
                 "AA..",
                 "....",
                 ".BB.",
@@ -22,7 +25,7 @@ namespace BlockJam.Core
                 "...C"),
 
             // 2: 3 drags
-            Level(75, "OPY", "Yellow Right 1 2, Orange Top 1 2, Purple Left 0 2",
+            Level("OPY", "Yellow Right 1 2, Orange Top 1 2, Purple Left 0 2",
                 "AA..",
                 ".A..",
                 "...B",
@@ -30,7 +33,7 @@ namespace BlockJam.Core
                 ".CCC"),
 
             // 3: 4 drags
-            Level(75, "GYOG", "Orange Bottom 1 3, Green Left 2 3, Yellow Right 2 3",
+            Level("GYOG", "Orange Bottom 1 3, Green Left 2 3, Yellow Right 2 3",
                 ".AA.",
                 ".AA.",
                 "BBC.",
@@ -38,7 +41,7 @@ namespace BlockJam.Core
                 ".DD."),
 
             // 4: 5 drags
-            Level(90, "BOOBG", "Green Left 0 3, Blue Left 3 2, Orange Bottom 2 3",
+            Level("BOOBG", "Green Left 0 3, Blue Left 3 2, Orange Bottom 2 3",
                 ".AABB",
                 ".A.BB",
                 "....C",
@@ -46,7 +49,7 @@ namespace BlockJam.Core
                 ".D.EE"),
 
             // 5: 7 drags
-            Level(105, "PGOGO", "Green Bottom 2 2, Orange Right 1 3, Purple Left 2 3",
+            Level("PGOGO", "Green Bottom 2 2, Orange Right 1 3, Purple Left 2 3",
                 ".AAB.",
                 "..BB.",
                 "CC.DD",
@@ -54,7 +57,7 @@ namespace BlockJam.Core
                 "EEE.."),
 
             // 6: 5 drags
-            Level(90, "YYBPB", "Purple Bottom 2 2, Yellow Right 2 3, Blue Left 1 3",
+            Level("YYBPB", "Purple Bottom 2 2, Yellow Right 2 3, Blue Left 1 3",
                 "AA...",
                 ".BBB.",
                 "..CDD",
@@ -62,7 +65,7 @@ namespace BlockJam.Core
                 "E.C.."),
 
             // 7: 7 drags
-            Level(105, "OBORGG", "Red Left 3 3, Blue Bottom 1 2, Orange Top 1 3, Green Right 0 2",
+            Level("OBORGG", "Red Left 3 3, Blue Bottom 1 2, Orange Top 1 3, Green Right 0 2",
                 "AAAB.",
                 "C.ABB",
                 "CCC.B",
@@ -71,7 +74,7 @@ namespace BlockJam.Core
                 ".DF.."),
 
             // 8: 7 drags
-            Level(105, "RRYOPP", "Purple Left 0 3, Yellow Bottom 0 3, Red Left 3 2, Orange Top 1 3",
+            Level("RRYOPP", "Purple Left 0 3, Yellow Bottom 0 3, Red Left 3 2, Orange Top 1 3",
                 ".AABB",
                 ".AAC.",
                 ".D.CC",
@@ -80,7 +83,7 @@ namespace BlockJam.Core
                 "..F.."),
 
             // 9: 7 drags
-            Level(105, "GBRYGY", "Green Left 2 2, Yellow Right 2 2, Red Bottom 0 2, Blue Bottom 3 2",
+            Level("GBRYGY", "Green Left 2 2, Yellow Right 2 2, Red Bottom 0 2, Blue Bottom 3 2",
                 ".AAA.",
                 "B...C",
                 "BBDCC",
@@ -89,7 +92,7 @@ namespace BlockJam.Core
                 "EE.FF"),
 
             // 10: 9 drags
-            Level(120, "RPBBPY", "Blue Right 4 2, Purple Left 3 3, Yellow Bottom 1 3, Red Right 0 3",
+            Level("RPBBPY", "Blue Right 4 2, Purple Left 3 3, Yellow Bottom 1 3, Red Right 0 3",
                 "..AA.",
                 ".BBAA",
                 ".BB..",
@@ -98,7 +101,7 @@ namespace BlockJam.Core
                 "E.FFF"),
 
             // 11: 7 drags
-            Level(105, "YPGOPOY", "Orange Right 0 4, Purple Top 1 2, Yellow Bottom 2 2, Green Left 3 3",
+            Level("YPGOPOY", "Orange Right 0 4, Purple Top 1 2, Yellow Bottom 2 2, Green Left 3 3",
                 ".ABBC",
                 ".AABC",
                 "D.EEC",
@@ -108,7 +111,7 @@ namespace BlockJam.Core
                 "FFFGG"),
 
             // 12: 8 drags
-            Level(105, "ORPGOPG", "Green Left 2 4, Purple Right 2 4, Orange Top 0 2, Red Top 3 2",
+            Level("ORPGOPG", "Green Left 2 4, Purple Right 2 4, Orange Top 0 2, Red Top 3 2",
                 ".....",
                 "AA.BB",
                 "CA.BD",
@@ -118,7 +121,7 @@ namespace BlockJam.Core
                 ".EGF."),
 
             // 13: 9 drags
-            Level(120, "BGBYOOY", "Yellow Left 0 4, Blue Right 2 2, Orange Bottom 1 3, Green Top 0 2",
+            Level("BGBYOOY", "Yellow Left 0 4, Blue Right 2 2, Orange Bottom 1 3, Green Top 0 2",
                 ".AAA.",
                 ".BCA.",
                 ".BCCD",
@@ -128,7 +131,7 @@ namespace BlockJam.Core
                 "GGG.."),
 
             // 14: 9 drags
-            Level(120, "BYPPBYO", "Blue Bottom 2 3, Orange Top 1 3, Yellow Right 2 3, Purple Left 1 2",
+            Level("BYPPBYO", "Blue Bottom 2 3, Orange Top 1 3, Yellow Right 2 3, Purple Left 1 2",
                 ".AAA.",
                 "BBCA.",
                 "BDCCC",
@@ -138,7 +141,7 @@ namespace BlockJam.Core
                 "..GG."),
 
             // 15: 10 drags
-            Level(120, "GYYOOGR", "Yellow Left 4 3, Green Right 4 3, Red Left 2 2, Orange Right 2 2",
+            Level("GYYOOGR", "Yellow Left 4 3, Green Right 4 3, Red Left 2 2, Orange Right 2 2",
                 "ABBBC",
                 "AABCC",
                 "A...C",
@@ -148,7 +151,7 @@ namespace BlockJam.Core
                 ".GGG."),
 
             // 16: 8 drags
-            Level(105, "POBBOPYY", "Purple Bottom 3 3, Yellow Left 1 4, Orange Top 1 2, Blue Right 0 4",
+            Level("POBBOPYY", "Purple Bottom 3 3, Yellow Left 1 4, Orange Top 1 2, Blue Right 0 4",
                 "A.BBC.",
                 "AABCC.",
                 "A.DDEF",
@@ -157,7 +160,7 @@ namespace BlockJam.Core
                 ".GGHHH"),
 
             // 17: 10 drags
-            Level(120, "GGPOBBOG", "Purple Top 2 2, Orange Top 4 2, Blue Bottom 1 2, Green Left 0 2",
+            Level("GGPOBBOG", "Purple Top 2 2, Orange Top 4 2, Blue Bottom 1 2, Green Left 0 2",
                 ".A.BBB",
                 "CAAAD.",
                 "CCEDD.",
@@ -166,7 +169,7 @@ namespace BlockJam.Core
                 "F..HGG"),
 
             // 18: 10 drags
-            Level(120, "OYRGOYRG", "Red Left 0 4, Green Right 0 4, Orange Bottom 0 2, Yellow Bottom 4 2",
+            Level("OYRGOYRG", "Red Left 0 4, Green Right 0 4, Orange Bottom 0 2, Yellow Bottom 4 2",
                 ".AABB.",
                 "CCABDD",
                 ".CCDD.",
@@ -175,7 +178,7 @@ namespace BlockJam.Core
                 "GGGHHH"),
 
             // 19: 10 drags
-            Level(120, "PORRPGOG", "Red Bottom 1 4, Orange Right 0 3, Purple Right 3 3, Green Left 3 3",
+            Level("PORRPGOG", "Red Bottom 1 4, Orange Right 0 3, Purple Right 3 3, Green Left 3 3",
                 "AA.B..",
                 ".CCBB.",
                 ".C.DDE",
@@ -184,7 +187,7 @@ namespace BlockJam.Core
                 "...HHH"),
 
             // 20: 13 drags
-            Level(150, "BOGBGOPP", "Blue Bottom 2 3, Purple Left 3 2, Orange Top 3 3, Green Left 0 3",
+            Level("BOGBGOPP", "Blue Bottom 2 3, Purple Left 3 2, Orange Top 3 3, Green Left 0 3",
                 ".ABCC.",
                 "DABC.E",
                 "D.BCEE",
@@ -193,7 +196,7 @@ namespace BlockJam.Core
                 "GG...."),
 
             // 21: 10 drags
-            Level(120, "YRGGRYPOO", "Red Left 5 2, Yellow Right 5 2, Green Top 0 2, Purple Top 4 2, Orange Left 2 3",
+            Level("YRGGRYPOO", "Red Left 5 2, Yellow Right 5 2, Green Top 0 2, Purple Top 4 2, Orange Left 2 3",
                 "AB..CD",
                 ".BBCC.",
                 ".E..F.",
@@ -203,7 +206,7 @@ namespace BlockJam.Core
                 ".G..H."),
 
             // 22: 12 drags
-            Level(150, "PRORBOPBG", "Orange Left 5 2, Blue Top 3 2, Red Bottom 2 3, Purple Right 4 2, Green Left 0 2",
+            Level("PRORBOPBG", "Orange Left 5 2, Blue Top 3 2, Red Bottom 2 3, Purple Right 4 2, Green Left 0 2",
                 "AAA.BB",
                 "CA..D.",
                 "CEFDDD",
@@ -213,7 +216,7 @@ namespace BlockJam.Core
                 ".III.H"),
 
             // 23: 12 drags
-            Level(150, "PYRYGPORG", "Orange Right 2 3, Red Top 2 2, Purple Left 3 3, Green Bottom 1 3, Yellow Left 1 2",
+            Level("PYRYGPORG", "Orange Right 2 3, Red Top 2 2, Purple Left 3 3, Green Bottom 1 3, Yellow Left 1 2",
                 "..AABC",
                 "..ADDC",
                 "E.FFD.",
@@ -223,7 +226,7 @@ namespace BlockJam.Core
                 ".H.I.."),
 
             // 24: 12 drags
-            Level(150, "YGOPYGOPB", "Green Top 3 3, Orange Top 0 3, Yellow Left 1 3, Blue Right 1 3, Purple Bottom 3 2",
+            Level("YGOPYGOPB", "Green Top 3 3, Orange Top 0 3, Yellow Left 1 3, Blue Right 1 3, Purple Bottom 3 2",
                 "..AA..",
                 "BB..CC",
                 "DBEFCG",
@@ -233,7 +236,7 @@ namespace BlockJam.Core
                 "......"),
 
             // 25: 13 drags
-            Level(150, "YYGBOOBPP", "Purple Top 0 2, Yellow Left 3 3, Orange Top 2 3, Green Right 4 2, Blue Right 1 3",
+            Level("YYGBOOBPP", "Purple Top 0 2, Yellow Left 3 3, Orange Top 2 3, Green Right 4 2, Blue Right 1 3",
                 ".ABBB.",
                 "AABBB.",
                 "CA.DEE",
@@ -243,7 +246,7 @@ namespace BlockJam.Core
                 "IIG.H."),
 
             // 26: 10 drags
-            Level(120, "YBYGOOGPP", "Purple Bottom 0 3, Yellow Top 2 4, Orange Bottom 3 2, Green Left 2 3, Blue Right 1 3",
+            Level("YBYGOOGPP", "Purple Bottom 0 3, Yellow Top 2 4, Orange Bottom 3 2, Green Left 2 3, Blue Right 1 3",
                 ".AA..B",
                 "CCAABB",
                 "C.DDDE",
@@ -253,7 +256,7 @@ namespace BlockJam.Core
                 ".HHHI."),
 
             // 27: 12 drags
-            Level(150, "PGBRPYBYR", "Blue Left 5 2, Purple Right 5 2, Yellow Left 2 3, Green Right 2 3, Red Bottom 2 4",
+            Level("PGBRPYBYR", "Blue Left 5 2, Purple Right 5 2, Yellow Left 2 3, Green Right 2 3, Red Bottom 2 4",
                 "..AB..",
                 "AAABBB",
                 ".CCDD.",
@@ -263,7 +266,7 @@ namespace BlockJam.Core
                 "......"),
 
             // 28: 14 drags
-            Level(165, "GGPYRPOROY", "Red Bottom 1 2, Green Right 0 3, Purple Top 2 2, Yellow Right 5 3, Orange Left 1 3",
+            Level("GGPYRPOROY", "Red Bottom 1 2, Green Right 0 3, Purple Top 2 2, Yellow Right 5 3, Orange Left 1 3",
                 "ABBB.C",
                 "A..DDC",
                 "A.DDCC",
@@ -274,7 +277,7 @@ namespace BlockJam.Core
                 ".HJJJ."),
 
             // 29: 14 drags
-            Level(165, "GPPOORGBRB", "Green Left 4 3, Blue Right 4 2, Orange Top 0 3, Purple Bottom 1 4, Red Right 1 3",
+            Level("GPPOORGBRB", "Green Left 4 3, Blue Right 4 2, Orange Top 0 3, Purple Bottom 1 4, Red Right 1 3",
                 ".AA...",
                 ".BCCC.",
                 ".D..CE",
@@ -285,7 +288,7 @@ namespace BlockJam.Core
                 "...JJJ"),
 
             // 30: 16 drags
-            Level(180, "BGBGPYPOYO", "Yellow Left 4 4, Purple Right 4 4, Green Top 0 3, Orange Top 3 3, Blue Bottom 2 3",
+            Level("BGBGPYPOYO", "Yellow Left 4 4, Purple Right 4 4, Green Top 0 3, Orange Top 3 3, Blue Bottom 2 3",
                 "..AB..",
                 "..AB..",
                 "CCCDDD",
@@ -296,7 +299,7 @@ namespace BlockJam.Core
                 "..JJ.."),
 
             // 31: 12 drags
-            Level(150, "BOGOYBPGPY", "Green Right 5 3, Blue Bottom 0 2, Purple Top 2 4, Yellow Left 2 3, Orange Left 5 2",
+            Level("BOGOYBPGPY", "Green Right 5 3, Blue Bottom 0 2, Purple Top 2 4, Yellow Left 2 3, Orange Left 5 2",
                 "..AA..",
                 "BBCCC.",
                 "DBBEEE",
@@ -307,7 +310,7 @@ namespace BlockJam.Core
                 "HHJIII"),
 
             // 32: 14 drags
-            Level(165, "BGRRPOBOPG", "Red Right 3 3, Purple Top 0 2, Orange Left 5 2, Green Top 3 3, Blue Bottom 4 2",
+            Level("BGRRPOBOPG", "Red Right 3 3, Purple Top 0 2, Orange Left 5 2, Green Top 3 3, Blue Bottom 4 2",
                 "AABBB.",
                 "ACBDD.",
                 "ACEDDF",
@@ -318,7 +321,7 @@ namespace BlockJam.Core
                 "....JJ"),
 
             // 33: 14 drags
-            Level(165, "YGPOYRGROP", "Red Left 5 3, Yellow Right 5 3, Purple Bottom 3 2, Orange Bottom 1 2, Green Top 1 3",
+            Level("YGPOYRGROP", "Red Left 5 3, Yellow Right 5 3, Purple Bottom 3 2, Orange Bottom 1 2, Green Top 1 3",
                 "AAABBB",
                 ".CCDD.",
                 ".CCDD.",
@@ -329,7 +332,7 @@ namespace BlockJam.Core
                 "IIHHJJ"),
 
             // 34: 14 drags
-            Level(165, "BPBOYPGGOY", "Orange Top 4 2, Green Right 5 3, Yellow Top 0 4, Blue Left 4 3, Purple Right 1 3",
+            Level("BPBOYPGGOY", "Orange Top 4 2, Green Right 5 3, Yellow Top 0 4, Blue Left 4 3, Purple Right 1 3",
                 "AAB..C",
                 "ABB..C",
                 "DDBEFC",
@@ -340,7 +343,7 @@ namespace BlockJam.Core
                 "JHG.II"),
 
             // 35: 16 drags
-            Level(180, "BBYRGORYGPO", "Green Bottom 4 2, Orange Top 4 3, Red Bottom 1 3, Yellow Top 1 2, Purple Right 5 2, Blue Left 1 4",
+            Level("BBYRGORYGPO", "Green Bottom 4 2, Orange Top 4 3, Red Bottom 1 3, Yellow Top 1 2, Purple Right 5 2, Blue Left 1 4",
                 "A.B..CC",
                 "A.BBBCC",
                 "A.D.E..",
@@ -351,7 +354,7 @@ namespace BlockJam.Core
                 "JJJ.HKK"),
 
             // 36: 14 drags
-            Level(165, "BPRYOYPBGGR", "Yellow Left 5 2, Red Right 5 2, Purple Bottom 0 3, Blue Bottom 4 3, Orange Left 0 2, Green Right 0 2",
+            Level("BPRYOYPBGGR", "Yellow Left 5 2, Red Right 5 2, Purple Bottom 0 3, Blue Bottom 4 3, Orange Left 0 2, Green Right 0 2",
                 "AAA.BBB",
                 "A.C.D.B",
                 ".E...F.",
@@ -362,7 +365,7 @@ namespace BlockJam.Core
                 "IIJJJKK"),
 
             // 37: 16 drags
-            Level(180, "PRGOPBYGYOB", "Purple Bottom 0 2, Blue Left 2 4, Red Left 6 2, Green Bottom 2 2, Orange Right 4 4, Yellow Top 1 3",
+            Level("PRGOPBYGYOB", "Purple Bottom 0 2, Blue Left 2 4, Red Left 6 2, Green Bottom 2 2, Orange Right 4 4, Yellow Top 1 3",
                 "ABBB...",
                 "AB.CDD.",
                 "AA.C.D.",
@@ -373,7 +376,7 @@ namespace BlockJam.Core
                 ".IKKK.."),
 
             // 38: 16 drags
-            Level(180, "BBYPGOROGRP", "Green Left 4 4, Purple Right 2 4, Orange Left 0 2, Blue Bottom 2 3, Yellow Top 1 4, Red Right 6 2",
+            Level("BBYPGOROGRP", "Green Left 4 4, Purple Right 2 4, Orange Left 0 2, Blue Bottom 2 3, Yellow Top 1 4, Red Right 6 2",
                 "A..BB..",
                 "ACDDBB.",
                 "ACD....",
@@ -384,7 +387,7 @@ namespace BlockJam.Core
                 "I.J...K"),
 
             // 39: 15 drags
-            Level(165, "PGBRPGOBRYY", "Orange Left 5 3, Purple Right 5 3, Green Bottom 4 3, Yellow Bottom 0 3, Blue Left 2 3, Red Right 2 3",
+            Level("PGBRPGOBRYY", "Orange Left 5 3, Purple Right 5 3, Green Bottom 4 3, Yellow Bottom 0 3, Blue Left 2 3, Red Right 2 3",
                 ".AABCC.",
                 "DDBBBEE",
                 ".DFFFE.",
@@ -395,7 +398,7 @@ namespace BlockJam.Core
                 "IGJJJHK"),
 
             // 40: 18 drags
-            Level(195, "OPYGBYPRGBO", "Orange Bottom 4 2, Purple Bottom 1 3, Green Left 0 3, Yellow Right 2 3, Red Left 4 2, Blue Top 3 2",
+            Level("OPYGBYPRGBO", "Orange Bottom 4 2, Purple Bottom 1 3, Green Left 0 3, Yellow Right 2 3, Red Left 4 2, Blue Top 3 2",
                 "ABBC.D.",
                 "ABECDDD",
                 "..EC.D.",
@@ -406,7 +409,7 @@ namespace BlockJam.Core
                 "KK.I..."),
 
             // 41: 14 drags
-            Level(165, "PYGGROBYROB", "Orange Right 5 3, Yellow Left 3 3, Green Top 4 3, Purple Bottom 4 3, Red Right 2 3, Blue Top 0 3",
+            Level("PYGGROBYROB", "Orange Right 5 3, Yellow Left 3 3, Green Top 4 3, Purple Bottom 4 3, Red Right 2 3, Blue Top 0 3",
                 "....AA.",
                 "BBCDDAA",
                 ".BCCD..",
@@ -417,7 +420,7 @@ namespace BlockJam.Core
                 "...JJ.K"),
 
             // 42: 17 drags
-            Level(180, "OGRYRPYPBGB", "Blue Top 1 2, Orange Top 4 2, Green Bottom 4 3, Red Bottom 0 3, Purple Left 2 3, Yellow Right 2 3",
+            Level("OGRYRPYPBGB", "Blue Top 1 2, Orange Top 4 2, Green Bottom 4 3, Red Bottom 0 3, Purple Left 2 3, Yellow Right 2 3",
                 ".......",
                 "ABB.CCD",
                 "AAB.CDD",
@@ -428,7 +431,7 @@ namespace BlockJam.Core
                 "J.....K"),
 
             // 43: 17 drags
-            Level(180, "ROGYBOPPRGYR", "Green Right 2 3, Purple Left 3 4, Orange Left 1 2, Yellow Bottom 3 2, Red Top 2 4, Blue Bottom 1 2",
+            Level("ROGYBOPPRGYR", "Green Right 2 3, Purple Left 3 4, Orange Left 1 2, Yellow Bottom 3 2, Red Top 2 4, Blue Bottom 1 2",
                 "A.BBCCC",
                 "AD.BE..",
                 ".DD.EE.",
@@ -439,7 +442,7 @@ namespace BlockJam.Core
                 "..KKLLL"),
 
             // 44: 18 drags
-            Level(195, "YOBPPYBRGGOR", "Yellow Top 3 3, Orange Right 1 2, Purple Left 2 2, Blue Right 5 2, Red Top 0 2, Green Bottom 2 4",
+            Level("YOBPPYBRGGOR", "Yellow Top 3 3, Orange Right 1 2, Purple Left 2 2, Blue Right 5 2, Red Top 0 2, Green Bottom 2 4",
                 ".ABCCD.",
                 ".ABCDDD",
                 "AA.EE..",
@@ -450,7 +453,7 @@ namespace BlockJam.Core
                 "JJJKK.L"),
 
             // 45: 18 drags
-            Level(195, "OYBYBRRGOGPP", "Orange Left 3 2, Yellow Right 3 2, Purple Left 0 3, Green Right 0 3, Red Bottom 4 3, Blue Bottom 0 3",
+            Level("OYBYBRRGOGPP", "Orange Left 3 2, Yellow Right 3 2, Purple Left 0 3, Green Right 0 3, Red Bottom 4 3, Blue Bottom 0 3",
                 ".......",
                 ".AA.BB.",
                 "CAA.BBD",
@@ -461,7 +464,7 @@ namespace BlockJam.Core
                 "JJLLLKK"),
 
             // 46: 16 drags
-            Level(180, "BOPOBYYGRRPG", "Green Bottom 0 2, Blue Top 3 3, Purple Right 5 3, Orange Top 1 2, Yellow Bottom 4 2, Red Right 2 3",
+            Level("BOPOBYYGRRPG", "Green Bottom 0 2, Blue Top 3 3, Purple Right 5 3, Orange Top 1 2, Yellow Bottom 4 2, Red Right 2 3",
                 "..AAA..",
                 "BBCCCDD",
                 ".B.C.D.",
@@ -472,7 +475,7 @@ namespace BlockJam.Core
                 "JJ.KLL."),
 
             // 47: 18 drags
-            Level(195, "YOBGYOBRPRPG", "Orange Right 0 4, Yellow Top 2 3, Green Top 5 2, Red Left 2 3, Purple Bottom 2 3, Blue Bottom 5 2",
+            Level("YOBGYOBRPRPG", "Orange Right 0 4, Yellow Top 2 3, Green Top 5 2, Red Left 2 3, Purple Bottom 2 3, Blue Bottom 5 2",
                 ".A.BBBC",
                 "AADDEEC",
                 "FFFDEG.",
@@ -483,7 +486,7 @@ namespace BlockJam.Core
                 ".L....."),
 
             // 48: 18 drags
-            Level(195, "PYGBRROGBYOP", "Blue Top 5 2, Green Top 0 2, Orange Left 3 4, Red Right 3 4, Yellow Left 1 2, Purple Right 1 2",
+            Level("PYGBRROGBYOP", "Blue Top 5 2, Green Top 0 2, Orange Left 3 4, Red Right 3 4, Yellow Left 1 2, Purple Right 1 2",
                 "AAA.BBB",
                 ".AC.DB.",
                 ".CCEDD.",
@@ -494,7 +497,7 @@ namespace BlockJam.Core
                 "JJJKLLL"),
 
             // 49: 19 drags
-            Level(195, "BBYORYROGPPG", "Red Right 4 3, Purple Left 5 2, Yellow Bottom 4 2, Orange Top 2 3, Green Left 2 3, Blue Bottom 1 3",
+            Level("BBYORYROGPPG", "Red Right 4 3, Purple Left 5 2, Yellow Bottom 4 2, Orange Top 2 3, Green Left 2 3, Blue Bottom 1 3",
                 "AABCC.D",
                 "ABBBCED",
                 "FF.G.E.",
@@ -505,7 +508,7 @@ namespace BlockJam.Core
                 ".....LL"),
 
             // 50: 20 drags
-            Level(210, "OBYPPOYBRRGG", "Green Top 1 2, Yellow Right 3 3, Red Left 4 3, Purple Bottom 1 3, Blue Top 3 3, Orange Left 1 2",
+            Level("OBYPPOYBRRGG", "Green Top 1 2, Yellow Right 3 3, Red Left 4 3, Purple Bottom 1 3, Blue Top 3 3, Orange Left 1 2",
                 "....AAA",
                 "..BBBC.",
                 ".DDBCCC",
@@ -516,17 +519,16 @@ namespace BlockJam.Core
                 ".KLL.IJ")
         };
 
-        /// <param name="seconds">Time limit.</param>
         /// <param name="blockColors">First letter of the colour of block A, B, C and so on.</param>
         /// <param name="gates">Comma separated gates, each as "colour side start length".</param>
         /// <param name="rows">Text map of the board, see <see cref="LevelData.FromMap"/>.</param>
-        private static LevelData Level(int seconds, string blockColors, string gates, params string[] rows)
+        private static LevelData Level(string blockColors, string gates, params string[] rows)
         {
             var colors = new Dictionary<char, BlockColor>();
             for (var i = 0; i < blockColors.Length; i++)
                 colors[(char)('A' + i)] = ParseColor(blockColors[i]);
 
-            return LevelData.FromMap(seconds, rows, colors, gates.Split(',').Select(ParseGate).ToArray());
+            return LevelData.FromMap(TimeLimitSeconds, rows, colors, gates.Split(',').Select(ParseGate).ToArray());
         }
 
         private static BlockColor ParseColor(char initial)

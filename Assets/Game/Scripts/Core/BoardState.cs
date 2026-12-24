@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace BlockJam.Core
 {
@@ -16,12 +17,16 @@ namespace BlockJam.Core
 
         private readonly LevelData _level;
         private readonly int[,] _cells;
-        private readonly GridPos[] _origins;
-        private readonly bool[] _onBoard;
+        private readonly List<BlockData> _blocks = new List<BlockData>();
+        private readonly List<GridPos> _origins = new List<GridPos>();
+        private readonly List<bool> _onBoard = new List<bool>();
 
         public int Width => _level.Width;
         public int Height => _level.Height;
-        public int BlockCount => _origins.Length;
+
+        /// <summary>How many blocks there have been so far, with the ones that have left. Ids go from 0 up to this.</summary>
+        public int BlockCount => _blocks.Count;
+
         public int RemainingBlocks { get; private set; }
         public bool IsCleared => RemainingBlocks == 0;
 
@@ -33,27 +38,26 @@ namespace BlockJam.Core
                 for (var y = 0; y < level.Height; y++)
                     _cells[x, y] = Empty;
 
-            _origins = new GridPos[level.Blocks.Count];
-            _onBoard = new bool[level.Blocks.Count];
-            for (var id = 0; id < level.Blocks.Count; id++)
-            {
-                _origins[id] = level.Blocks[id].Origin;
-                if (!CanPlace(id, _origins[id]))
-                    throw new ArgumentException($"Block {id} overlaps another block or leaves the board.", nameof(level));
-                _onBoard[id] = true;
-                Fill(id, id);
-            }
-
-            RemainingBlocks = _origins.Length;
+            foreach (var block in level.Blocks)
+                Add(block);
         }
 
         public bool IsOnBoard(int id) => _onBoard[id];
         public GridPos GetOrigin(int id) => _origins[id];
-        public BlockShape GetShape(int id) => _level.Blocks[id].Shape;
-        public BlockColor GetColor(int id) => _level.Blocks[id].Color;
+        public BlockShape GetShape(int id) => _blocks[id].Shape;
+        public BlockColor GetColor(int id) => _blocks[id].Color;
 
         /// <summary>Returns the block covering a cell, or -1 when the cell is empty or outside the board.</summary>
         public int BlockAt(GridPos cell) => IsInside(cell.X, cell.Y) ? _cells[cell.X, cell.Y] : Empty;
+
+        /// <summary>Returns every cell that is covered by a block.</summary>
+        public IEnumerable<GridPos> GetTakenCells()
+        {
+            for (var x = 0; x < Width; x++)
+                for (var y = 0; y < Height; y++)
+                    if (_cells[x, y] != Empty)
+                        yield return new GridPos(x, y);
+        }
 
         public bool CanPlace(int id, GridPos origin) => IsFree(id, origin.X, origin.Y);
 
@@ -108,6 +112,51 @@ namespace BlockJam.Core
             Fill(id, Empty);
             _onBoard[id] = false;
             RemainingBlocks--;
+        }
+
+        /// <summary>
+        /// Destroys one cell of a block. The block itself is removed, and whatever is left of it
+        /// becomes new blocks: one, or more when the block falls apart.
+        /// </summary>
+        public void DestroyCell(GridPos cell)
+        {
+            var id = BlockAt(cell);
+            if (id == Empty)
+                throw new ArgumentException($"There is no block at {cell}.", nameof(cell));
+
+            var rest = GetShape(id).Cells.Select(c => _origins[id] + c).Where(c => c != cell).ToList();
+            Remove(id);
+            while (rest.Count > 0)
+                Add(BlockData.FromCells(GetColor(id), TakePiece(rest)));
+        }
+
+        private void Add(BlockData block)
+        {
+            var id = _blocks.Count;
+            _blocks.Add(block);
+            _origins.Add(block.Origin);
+            _onBoard.Add(true);
+            if (!CanPlace(id, block.Origin))
+                throw new ArgumentException($"Block {id} overlaps another block or leaves the board.", nameof(block));
+            Fill(id, id);
+            RemainingBlocks++;
+        }
+
+        // Moves the first cell and everything connected to it out of the list.
+        private static List<GridPos> TakePiece(List<GridPos> cells)
+        {
+            var piece = new List<GridPos> { cells[0] };
+            cells.RemoveAt(0);
+            for (var i = 0; i < piece.Count; i++)
+            {
+                foreach (var neighbour in cells.Where(c => Math.Abs(c.X - piece[i].X) + Math.Abs(c.Y - piece[i].Y) == 1).ToList())
+                {
+                    piece.Add(neighbour);
+                    cells.Remove(neighbour);
+                }
+            }
+
+            return piece;
         }
 
         // Moves along one axis. "main" is the axis being moved, "cross" the other one.
@@ -174,7 +223,7 @@ namespace BlockJam.Core
 
         private bool IsAtGate(int id, GridPos origin, Gate gate)
         {
-            if (gate.Color != _level.Blocks[id].Color)
+            if (gate.Color != GetColor(id))
                 return false;
 
             var shape = GetShape(id);

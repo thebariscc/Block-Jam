@@ -63,11 +63,9 @@ namespace BlockJam.Core
 
         public void CollectLevelReward() => Coins += LevelReward;
 
-        public bool CanBuy(BoosterType type) => IsUnlocked(type) && Coins >= BoosterPrice;
-
         public bool TryBuy(BoosterType type)
         {
-            if (!CanBuy(type))
+            if (!IsUnlocked(type) || Coins < BoosterPrice)
                 return false;
             Coins -= BoosterPrice;
             _counts[type]++;

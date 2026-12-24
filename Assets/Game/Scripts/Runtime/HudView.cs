@@ -45,26 +45,22 @@ namespace BlockJam
             timeText.color = isFrozen ? FrozenTimeColor : seconds <= LowTimeSeconds ? LowTimeColor : TimeColor;
         }
 
-        public void ShowInventory(PlayerInventory inventory)
+        /// <param name="isPlaying">There is nothing to restart or boost before the first move.</param>
+        /// <param name="canBuy">Whether boosters are for sale at the moment.</param>
+        public void ShowInventory(PlayerInventory inventory, bool isPlaying, bool canBuy)
         {
             coinText.text = inventory.Coins.ToString();
-            foreach (var boosterButton in boosterButtons)
-                boosterButton.Show(inventory);
-        }
-
-        /// <summary>There is nothing to restart or boost before the first move.</summary>
-        public void SetPlaying(bool isPlaying)
-        {
             restartButton.interactable = isPlaying;
             restartButton.targetGraphic.canvasRenderer.SetColor(isPlaying ? Color.white : DimmedColor);
             foreach (var boosterButton in boosterButtons)
-                boosterButton.SetUsable(isPlaying);
+                boosterButton.Show(inventory, isPlaying, canBuy);
         }
 
         /// <summary>Highlights the booster that is waiting for a block, or none.</summary>
         public void ShowSelection(BoosterType? booster)
         {
             selectionHint.SetActive(booster.HasValue);
+            selectionHint.GetComponent<Text>().text = booster == BoosterType.Rocket ? "Tap a target" : "Tap a block";
             foreach (var boosterButton in boosterButtons)
                 boosterButton.SetSelected(booster);
         }

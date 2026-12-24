@@ -77,9 +77,10 @@ namespace BlockJam
             Open();
         }
 
-        public void ShowShop(BoosterType type, int price, bool canBuy, Action onBuy)
+        public void ShowShop(BoosterType type, int price, int coins, Action onBuy)
         {
-            SetContent(GetIcon(type), GetName(type).ToUpperInvariant(), GetDescription(type), canBuy ? "" : "Not enough coins");
+            var canBuy = coins >= price;
+            SetContent(GetIcon(type), GetName(type).ToUpperInvariant(), GetDescription(type), canBuy ? "" : $"You need {price - coins} more coins");
             mainButton.Show("Buy", canBuy ? greenButton : greyButton, () => Close(onBuy), price, canBuy);
             closeButton.gameObject.SetActive(true);
             Open();
@@ -159,8 +160,8 @@ namespace BlockJam
             switch (type)
             {
                 case BoosterType.FreezeTimer: return $"Stops the clock for {GameController.FreezeSeconds} seconds";
-                case BoosterType.Rocket: return "Clears the block you pick";
-                case BoosterType.Hammer: return "Smashes the block you pick";
+                case BoosterType.Rocket: return "Destroys one square of a block";
+                case BoosterType.Hammer: return "Smashes a whole block";
                 default: return "Clears all blocks of one color";
             }
         }

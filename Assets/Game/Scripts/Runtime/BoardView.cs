@@ -32,6 +32,8 @@ namespace BlockJam
         private readonly List<Mesh> _meshes = new List<Mesh>();
         private readonly Vector3[] _areaCorners = new Vector3[4];
         private Transform _content;
+        private ShardEmitter _shards;
+        private TargetMarks _targets;
         private LevelData _level;
         private Rect _framedArea;
 
@@ -43,18 +45,53 @@ namespace BlockJam
             _content.SetParent(transform, false);
             _content.localPosition = new Vector3(-level.Width * 0.5f, 0f, -level.Height * 0.5f);
 
+            _shards = AddChild<ShardEmitter>("Shards");
             BuildFloor();
             BuildWallCore();
             foreach (BoardSide side in Enum.GetValues(typeof(BoardSide)))
                 BuildEdge(side);
             BuildCorners();
-            BuildBlocks();
+            foreach (var block in level.Blocks)
+                AddBlock(block.Color, block.Shape, block.Origin);
 
             Canvas.ForceUpdateCanvases();
             FrameCamera(GetScreenArea());
         }
 
         public BlockView GetBlock(int id) => _blocks[id];
+
+        /// <summary>Adds the block with the next id.</summary>
+        public void AddBlock(BlockColor color, BlockShape shape, GridPos origin)
+        {
+            var block = AddChild<BlockView>($"Block {color}");
+            block.Build(shape, GetMaterial(Palette.Of(color)));
+            block.SnapTo(origin.X, origin.Y);
+            _blocks.Add(block);
+        }
+
+        /// <summary>Pushes a block into its gate, where it breaks.</summary>
+        public void ExitBlock(int id, GridPos origin, Gate gate) => _blocks[id].Exit(origin, gate, _shards);
+
+        /// <summary>Breaks one cell of a block and takes the block away. What is left of it has to be added again.</summary>
+        public void BreakBlock(int id, BlockColor color, GridPos cell)
+        {
+            Destroy(_blocks[id].gameObject);
+            _shards.Break(new Vector3(cell.X + 0.5f, BlockView.Height, cell.Y + 0.5f), Vector3.zero, GetMaterial(Palette.Of(color)));
+        }
+
+        /// <summary>Puts a crosshair on every given cell.</summary>
+        public void ShowTargets(IEnumerable<GridPos> cells)
+        {
+            HideTargets();
+            _targets = AddChild<TargetMarks>("Targets");
+            _targets.Show(cells, BlockView.Height + BlockView.StudHeight + 0.01f, GetMaterial(Color.white), GetMaterial(Palette.WallGap));
+        }
+
+        public void HideTargets()
+        {
+            if (_targets != null)
+                Destroy(_targets.gameObject);
+        }
 
         /// <summary>Converts a screen position to fractional board coordinates at the top of the blocks.</summary>
         public bool TryScreenToBoard(Vector2 screenPosition, out Vector2 boardPosition)
@@ -218,16 +255,11 @@ namespace BlockJam
             }
         }
 
-        private void BuildBlocks()
+        private T AddChild<T>(string childName) where T : Component
         {
-            foreach (var data in _level.Blocks)
-            {
-                var block = new GameObject($"Block {data.Color}").AddComponent<BlockView>();
-                block.transform.SetParent(_content, false);
-                block.Build(data.Shape, GetMaterial(Palette.Of(data.Color)));
-                block.SnapTo(data.Origin.X, data.Origin.Y);
-                _blocks.Add(block);
-            }
+            var child = new GameObject(childName).AddComponent<T>();
+            child.transform.SetParent(_content, false);
+            return child;
         }
 
         private void AddPart(string partName, SolidMeshBuilder builder, Color color)

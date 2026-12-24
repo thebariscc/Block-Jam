@@ -16,6 +16,13 @@ namespace BlockJam.Core
             Shape = shape;
             Origin = origin;
         }
+
+        /// <param name="cells">The cells of the board that the block covers.</param>
+        public static BlockData FromCells(BlockColor color, IReadOnlyCollection<GridPos> cells)
+        {
+            var origin = new GridPos(cells.Min(c => c.X), cells.Min(c => c.Y));
+            return new BlockData(color, new BlockShape(cells), origin);
+        }
     }
 
     /// <summary>Immutable description of a level: what the board looks like before the first move.</summary>
@@ -65,13 +72,7 @@ namespace BlockJam.Core
                 }
             }
 
-            var blocks = new List<BlockData>();
-            foreach (var pair in cells)
-            {
-                var origin = new GridPos(pair.Value.Min(c => c.X), pair.Value.Min(c => c.Y));
-                blocks.Add(new BlockData(colors[pair.Key], new BlockShape(pair.Value), origin));
-            }
-
+            var blocks = cells.Select(pair => BlockData.FromCells(colors[pair.Key], pair.Value)).ToList();
             return new LevelData(width, height, timeLimit, blocks, gates);
         }
     }

@@ -149,6 +149,61 @@ namespace BlockJam.Tests
         }
 
         [Test]
+        public void DestroyingACellAtTheEndLeavesOneSmallerBlock()
+        {
+            var board = Board(new[] { "AAA", "B.." });
+
+            board.DestroyCell(new GridPos(0, 1));
+
+            const int rest = 2;
+            Assert.IsFalse(board.IsOnBoard(A));
+            Assert.AreEqual(2, board.RemainingBlocks);
+            Assert.AreEqual(-1, board.BlockAt(new GridPos(0, 1)));
+            Assert.AreEqual(rest, board.BlockAt(new GridPos(1, 1)));
+            Assert.AreEqual(new GridPos(1, 1), board.GetOrigin(rest));
+            Assert.AreEqual(2, board.GetShape(rest).Width);
+            Assert.AreEqual(BlockColor.Red, board.GetColor(rest));
+        }
+
+        [Test]
+        public void DestroyingTheMiddleOfABlockSplitsIt()
+        {
+            var board = Board(new[] { ".A.", "AAA", ".A." });
+
+            board.DestroyCell(new GridPos(1, 1));
+
+            Assert.AreEqual(4, board.RemainingBlocks);
+            foreach (var cell in new[] { new GridPos(1, 2), new GridPos(0, 1), new GridPos(2, 1), new GridPos(1, 0) })
+            {
+                var id = board.BlockAt(cell);
+                Assert.AreEqual(cell, board.GetOrigin(id));
+                Assert.AreEqual(1, board.GetShape(id).Cells.Count);
+            }
+        }
+
+        [Test]
+        public void DestroyingTheOnlyCellRemovesTheBlock()
+        {
+            var board = Board(new[] { "A" });
+
+            board.DestroyCell(new GridPos(0, 0));
+
+            Assert.IsTrue(board.IsCleared);
+        }
+
+        [Test]
+        public void DestroyingACellWorksWhereTheBlockWasMovedTo()
+        {
+            var board = Board(new[] { "AA..", "...." });
+            board.Place(A, new GridPos(2, 0));
+
+            board.DestroyCell(new GridPos(3, 0));
+
+            Assert.AreEqual(new GridPos(2, 0), board.GetOrigin(board.BlockAt(new GridPos(2, 0))));
+            Assert.Throws<ArgumentException>(() => board.DestroyCell(new GridPos(0, 1)));
+        }
+
+        [Test]
         public void OverlappingBlocksAreRejected()
         {
             var cell = new BlockShape(new[] { new GridPos(0, 0) });
