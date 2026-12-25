@@ -75,7 +75,9 @@ Shader "Block Jam/Vivid"
                 const half3 lightDirection = half3(-0.15, 0.75, 0.55);
                 half tone = lerp(dot(normalize(input.normalWS), lightDirection) / lightDirection.y, 1.0, _Flat);
                 half3 color = _BaseColor.rgb * lerp(half3(0.42, 0.40, 0.50), 1.0, saturate(tone));
-                color = lerp(color, 1.0, saturate(tone - 1.0) * 1.2);
+
+                // Lit edges turn into a brighter shade of the same colour. White ones would look chalky.
+                color = lerp(color, saturate(color * 1.7 + 0.1), saturate((tone - 1.0) * 2.5));
                 return half4(color, 1.0);
             }
             ENDHLSL

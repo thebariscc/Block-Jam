@@ -10,8 +10,13 @@ namespace BlockJam
     /// <summary>Builds the board of a level and keeps the camera framed on it.</summary>
     public sealed class BoardView : MonoBehaviour
     {
+        // A wide lens close to the board, almost straight above it. Far walls lean away and near ones
+        // stand up, which gives the board its depth.
+        private const float FieldOfView = 57f;
+        private const float Tilt = 75f;
+
         private const float WallThickness = 0.5f;
-        private const float WallHeight = 0.55f;
+        private const float WallHeight = 0.6f;
         private const float WallGap = 0.012f;
         private const float WallRadius = 0.1f;
         private const float WallCornerRadius = 0.42f;
@@ -51,6 +56,9 @@ namespace BlockJam
             _outlineMaterial.color = Palette.HeldOutline;
             _outlineMaterial.SetFloat("_Flat", 1f);
             _outlineMaterial.SetFloat("_StencilTest", (float)CompareFunction.NotEqual);
+
+            boardCamera.fieldOfView = FieldOfView;
+            boardCamera.transform.rotation = Quaternion.Euler(Tilt, 0f, 0f);
         }
 
         public void Build(LevelData level)

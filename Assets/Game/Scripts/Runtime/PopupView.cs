@@ -36,6 +36,8 @@ namespace BlockJam
         [Tooltip("In the order of BoosterType.")]
         [SerializeField] private Sprite[] boosterIcons;
 
+        public event Action ButtonClicked;
+
         public bool IsOpen => panel.activeSelf;
 
         public void ShowLevelComplete(int coins, bool isLastLevel, Action onContinue)
@@ -123,6 +125,7 @@ namespace BlockJam
         private void Close(Action action = null)
         {
             panel.SetActive(false);
+            ButtonClicked?.Invoke();
             action?.Invoke();
         }
 

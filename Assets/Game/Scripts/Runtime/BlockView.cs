@@ -10,15 +10,15 @@ namespace BlockJam
     public sealed class BlockView : MonoBehaviour
     {
         public const float Height = 0.5f;
-        public const float StudHeight = 0.09f;
+        public const float StudHeight = 0.13f;
 
         private const float Inset = 0.02f;
-        private const float OuterRadius = 0.2f;
+        private const float OuterRadius = 0.24f;
         private const float InnerRadius = 0.16f;
-        private const float Bevel = 0.08f;
+        private const float Bevel = 0.09f;
         private const float StudOffset = 0.25f;
-        private const float StudRadius = 0.152f;
-        private const float StudBevel = 0.045f;
+        private const float StudRadius = 0.168f;
+        private const float StudBevel = 0.075f;
         private const float OutlineWidth = 0.055f;
 
         private const float LiftHeight = 0.07f;

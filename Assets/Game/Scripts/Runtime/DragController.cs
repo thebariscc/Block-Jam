@@ -25,6 +25,7 @@ namespace BlockJam
         private Vector2Control _pointer;
 
         public event Action BlockPicked;
+        public event Action BlockPlaced;
         public event Action BlockExited;
         public event Action<GridPos> CellSelected;
 
@@ -112,7 +113,6 @@ namespace BlockJam
             _position = new Vector2(origin.X, origin.Y);
             _grabOffset = pointerPosition - _position;
             boardView.GetBlock(id).MoveTo(_position.x, _position.y, true);
-            Haptics.Play(HapticType.Light);
             BlockPicked?.Invoke();
         }
 
@@ -131,13 +131,13 @@ namespace BlockJam
             var origin = NearestCell();
             if (_board.TryGetExit(_blockId, origin, out var gate))
             {
-                Haptics.Play(HapticType.Shatter);
                 Exit(origin, gate);
+                BlockExited?.Invoke();
             }
             else
             {
-                Haptics.Play(HapticType.Medium);
                 Place(origin);
+                BlockPlaced?.Invoke();
             }
         }
 
@@ -159,7 +159,6 @@ namespace BlockJam
             _board.Remove(_blockId);
             boardView.ExitBlock(_blockId, origin, gate);
             _blockId = None;
-            BlockExited?.Invoke();
         }
 
         private GridPos NearestCell() => new GridPos(Mathf.RoundToInt(_position.x), Mathf.RoundToInt(_position.y));

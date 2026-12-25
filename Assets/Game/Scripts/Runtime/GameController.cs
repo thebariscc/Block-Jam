@@ -7,8 +7,8 @@ using UnityEngine;
 namespace BlockJam
 {
     /// <summary>
-    /// Runs the game: loads levels, counts down, applies boosters, decides who won and saves the
-    /// progress.
+    /// Runs the game: loads levels, counts down, applies boosters, decides who won, saves the
+    /// progress and gives feedback on all of it.
     /// </summary>
     public sealed class GameController : MonoBehaviour
     {
@@ -31,6 +31,7 @@ namespace BlockJam
         [SerializeField] private PopupView popup;
         [SerializeField] private TutorialHand tutorial;
 
+        private Feedback _feedback;
         private PlayerInventory _inventory;
         private IReadOnlyList<LevelData> _levels;
         private BoardState _board;
@@ -48,14 +49,17 @@ namespace BlockJam
             // iOS runs at 30 fps unless asked otherwise.
             Application.targetFrameRate = 60;
 
+            _feedback = gameObject.AddComponent<Feedback>();
             _levels = StaticLevels.CreateAll();
             Restore(SaveStorage.Load());
             dragController.BlockPicked += OnBlockPicked;
-            dragController.BlockExited += FinishIfCleared;
+            dragController.BlockPlaced += () => _feedback.Play(FeedbackType.Place);
+            dragController.BlockExited += OnBlockExited;
             dragController.CellSelected += OnCellSelected;
-            hud.RestartClicked += LoadLevel;
-            hud.PauseClicked += Pause;
+            hud.RestartClicked += OnRestartClicked;
+            hud.PauseClicked += OnPauseClicked;
             hud.BoosterClicked += OnBoosterClicked;
+            popup.ButtonClicked += () => _feedback.Play(FeedbackType.Button);
         }
 
         private void Start() => LoadLevel();
@@ -80,7 +84,7 @@ namespace BlockJam
 
             ShowTime();
             if (_timeLeft <= 0f)
-                Finish(State.Lost, () => popup.ShowTimeUp(LoadLevel));
+                Finish(State.Lost, FeedbackType.Lose, () => popup.ShowTimeUp(LoadLevel));
         }
 
         private void Restore(SaveData save)
@@ -118,7 +122,11 @@ namespace BlockJam
             ShowTime();
 
             if (_inventory.TryUnlock(_levelIndex + 1, out var unlocked))
+            {
                 popup.ShowBoosterUnlocked(unlocked);
+                _feedback.Play(FeedbackType.Unlock);
+            }
+
             Save();
             SetState(State.WaitingForFirstMove);
 
@@ -165,9 +173,28 @@ namespace BlockJam
 
         private void OnBlockPicked()
         {
+            _feedback.Play(FeedbackType.Pick);
             tutorial.Hide();
             if (_state == State.WaitingForFirstMove)
                 SetState(State.Playing);
+        }
+
+        private void OnBlockExited()
+        {
+            _feedback.Play(FeedbackType.Exit);
+            FinishIfCleared();
+        }
+
+        private void OnRestartClicked()
+        {
+            _feedback.Play(FeedbackType.Button);
+            LoadLevel();
+        }
+
+        private void OnPauseClicked()
+        {
+            _feedback.Play(FeedbackType.Button);
+            Pause();
         }
 
         private void Pause()
@@ -186,21 +213,27 @@ namespace BlockJam
             {
                 SetState(State.Playing);
                 if (_selectedBooster == type)
+                {
+                    _feedback.Play(FeedbackType.SelectBooster);
                     return;
+                }
             }
 
             if (_inventory.GetCount(type) == 0)
             {
+                _feedback.Play(FeedbackType.SelectBooster);
                 OpenShop(type);
             }
             else if (type == BoosterType.FreezeTimer)
             {
                 UseBooster(type);
+                _feedback.Play(FeedbackType.Freeze);
                 _freezeLeft += FreezeSeconds;
             }
             else
             {
                 _selectedBooster = type;
+                _feedback.Play(FeedbackType.SelectBooster);
                 SetState(State.SelectingBlock);
             }
         }
@@ -210,11 +243,20 @@ namespace BlockJam
             var id = _board.BlockAt(cell);
             UseBooster(_selectedBooster);
             if (_selectedBooster == BoosterType.Rocket)
+            {
+                _feedback.Play(FeedbackType.Rocket);
                 DestroyCell(id, cell);
+            }
             else if (_selectedBooster == BoosterType.Hammer)
+            {
+                _feedback.Play(FeedbackType.Hammer);
                 ClearBlock(id);
+            }
             else
+            {
+                _feedback.Play(FeedbackType.Vacuum);
                 ClearColor(_board.GetColor(id));
+            }
 
             SetState(State.Playing);
             FinishIfCleared();
@@ -235,6 +277,7 @@ namespace BlockJam
             void Buy()
             {
                 _inventory.TryBuy(type);
+                _feedback.Play(FeedbackType.Buy);
                 ShowInventory();
                 Save();
             }
@@ -247,7 +290,6 @@ namespace BlockJam
             boardView.BreakBlock(id, _board.GetColor(id), cell);
             for (var piece = firstPiece; piece < _board.BlockCount; piece++)
                 boardView.AddBlock(_board.GetColor(piece), _board.GetShape(piece), _board.GetOrigin(piece));
-            Haptics.Play(HapticType.Shatter);
         }
 
         private void ClearColor(BlockColor color)
@@ -274,10 +316,10 @@ namespace BlockJam
             _inventory.CollectLevelReward();
             Save();
 
-            Finish(State.Won, () => popup.ShowLevelComplete(PlayerInventory.LevelReward, isLastLevel, LoadLevel));
+            Finish(State.Won, FeedbackType.Win, () => popup.ShowLevelComplete(PlayerInventory.LevelReward, isLastLevel, LoadLevel));
         }
 
-        private void Finish(State result, Action showResult)
+        private void Finish(State result, FeedbackType feedback, Action showResult)
         {
             dragController.Stop();
             SetState(result);
@@ -287,6 +329,7 @@ namespace BlockJam
             IEnumerator ShowLater()
             {
                 yield return new WaitForSeconds(ResultDelay);
+                _feedback.Play(feedback);
                 showResult();
             }
         }

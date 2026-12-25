@@ -9,7 +9,10 @@ namespace BlockJam
     {
         Light,
         Medium,
-        Shatter
+        Shatter,
+        Freeze,
+        Hammer,
+        Vacuum
     }
 
     /// <summary>Taps and crackles under the finger, made by the iPhone's Taptic Engine. Silent in the Editor.</summary>
