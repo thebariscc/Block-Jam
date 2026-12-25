@@ -10,18 +10,22 @@ namespace BlockJam.Core
         public BlockShape Shape { get; }
         public GridPos Origin { get; }
 
-        public BlockData(BlockColor color, BlockShape shape, GridPos origin)
+        /// <summary>How many blocks have to leave before the ice around the block breaks. 0 is a block without ice.</summary>
+        public int Ice { get; }
+
+        public BlockData(BlockColor color, BlockShape shape, GridPos origin, int ice = 0)
         {
             Color = color;
             Shape = shape;
             Origin = origin;
+            Ice = ice;
         }
 
         /// <param name="cells">The cells of the board that the block covers.</param>
-        public static BlockData FromCells(BlockColor color, IReadOnlyCollection<GridPos> cells)
+        public static BlockData FromCells(BlockColor color, IReadOnlyCollection<GridPos> cells, int ice = 0)
         {
             var origin = new GridPos(cells.Min(c => c.X), cells.Min(c => c.Y));
-            return new BlockData(color, new BlockShape(cells), origin);
+            return new BlockData(color, new BlockShape(cells), origin, ice);
         }
     }
 
@@ -49,7 +53,9 @@ namespace BlockJam.Core
         /// Builds a level from a text map. Rows go from top to bottom, '.' is an empty cell and
         /// every other character is one block, coloured through <paramref name="colors"/>.
         /// </summary>
-        public static LevelData FromMap(float timeLimit, string[] rows, IReadOnlyDictionary<char, BlockColor> colors, params Gate[] gates)
+        /// <param name="ice">The ice of the blocks that have any, see <see cref="BlockData.Ice"/>.</param>
+        public static LevelData FromMap(float timeLimit, string[] rows, IReadOnlyDictionary<char, BlockColor> colors,
+            IReadOnlyDictionary<char, int> ice, params Gate[] gates)
         {
             var height = rows.Length;
             var width = rows[0].Length;
@@ -72,7 +78,8 @@ namespace BlockJam.Core
                 }
             }
 
-            var blocks = cells.Select(pair => BlockData.FromCells(colors[pair.Key], pair.Value)).ToList();
+            var blocks = cells.Select(pair =>
+                BlockData.FromCells(colors[pair.Key], pair.Value, ice.TryGetValue(pair.Key, out var count) ? count : 0)).ToList();
             return new LevelData(width, height, timeLimit, blocks, gates);
         }
     }

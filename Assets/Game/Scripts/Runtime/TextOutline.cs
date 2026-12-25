@@ -35,6 +35,13 @@ namespace BlockJam
         [Tooltip("From the innermost to the outermost.")]
         [SerializeField] private Layer[] layers;
 
+        /// <summary>Replaces the layers by a single one, for texts that are not part of the scene.</summary>
+        public void SetOutline(Color color, float width)
+        {
+            layers = new[] { new Layer { color = color, width = width } };
+            graphic.SetVerticesDirty();
+        }
+
         public override void ModifyMesh(VertexHelper helper)
         {
             if (!IsActive() || helper.currentVertCount == 0)

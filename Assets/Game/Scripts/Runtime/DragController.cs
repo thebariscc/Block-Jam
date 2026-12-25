@@ -96,6 +96,8 @@ namespace BlockJam
                 return false;
             if (!TryFindBlock(position, out var cell))
                 return false;
+            if (!IsSelecting && _board.IsFrozen(_board.BlockAt(cell)))
+                return false;
 
             _press = press;
             _pointer = pointer;

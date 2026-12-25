@@ -50,6 +50,7 @@ namespace BlockJam
             Application.targetFrameRate = 60;
 
             _feedback = gameObject.AddComponent<Feedback>();
+            gameObject.AddComponent<Music>();
             _levels = StaticLevels.CreateAll();
             Restore(SaveStorage.Load());
             dragController.BlockPicked += OnBlockPicked;
@@ -182,6 +183,7 @@ namespace BlockJam
         private void OnBlockExited()
         {
             _feedback.Play(FeedbackType.Exit);
+            UpdateIce();
             FinishIfCleared();
         }
 
@@ -241,6 +243,11 @@ namespace BlockJam
         private void OnCellSelected(GridPos cell)
         {
             var id = _board.BlockAt(cell);
+
+            // The ice hides the colour of the block, so nobody would know what the vacuum takes.
+            if (_selectedBooster == BoosterType.ColorVacuum && _board.IsFrozen(id))
+                return;
+
             UseBooster(_selectedBooster);
             if (_selectedBooster == BoosterType.Rocket)
             {
@@ -258,6 +265,7 @@ namespace BlockJam
                 ClearColor(_board.GetColor(id));
             }
 
+            UpdateIce();
             SetState(State.Playing);
             FinishIfCleared();
         }
@@ -289,7 +297,7 @@ namespace BlockJam
             _board.DestroyCell(cell);
             boardView.BreakBlock(id, _board.GetColor(id), cell);
             for (var piece = firstPiece; piece < _board.BlockCount; piece++)
-                boardView.AddBlock(_board.GetColor(piece), _board.GetShape(piece), _board.GetOrigin(piece));
+                boardView.AddBlock(_board.GetColor(piece), _board.GetShape(piece), _board.GetOrigin(piece), _board.GetIce(piece));
         }
 
         private void ClearColor(BlockColor color)
@@ -303,6 +311,12 @@ namespace BlockJam
         {
             _board.Remove(id);
             boardView.GetBlock(id).Pop();
+        }
+
+        private void UpdateIce()
+        {
+            if (boardView.UpdateIce(_board))
+                _feedback.Play(FeedbackType.Ice);
         }
 
         private void FinishIfCleared()

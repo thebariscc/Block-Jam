@@ -30,6 +30,9 @@ namespace BlockJam.Core
         public int RemainingBlocks { get; private set; }
         public bool IsCleared => RemainingBlocks == 0;
 
+        /// <summary>How many blocks have left, through a gate or because of a booster. This is what breaks the ice.</summary>
+        public int ClearedBlocks { get; private set; }
+
         public BoardState(LevelData level)
         {
             _level = level;
@@ -46,6 +49,15 @@ namespace BlockJam.Core
         public GridPos GetOrigin(int id) => _origins[id];
         public BlockShape GetShape(int id) => _blocks[id].Shape;
         public BlockColor GetColor(int id) => _blocks[id].Color;
+
+        /// <summary>How many more blocks have to leave before the ice around a block breaks.</summary>
+        public int GetIce(int id) => GetIceLeft(_blocks[id].Ice);
+
+        /// <summary>How many more blocks have to leave before the ice on a gate breaks.</summary>
+        public int GetIce(Gate gate) => GetIceLeft(gate.Ice);
+
+        /// <summary>A frozen block cannot be moved.</summary>
+        public bool IsFrozen(int id) => GetIce(id) > 0;
 
         /// <summary>Returns the block covering a cell, or -1 when the cell is empty or outside the board.</summary>
         public int BlockAt(GridPos cell) => IsInside(cell.X, cell.Y) ? _cells[cell.X, cell.Y] : Empty;
@@ -94,7 +106,7 @@ namespace BlockJam.Core
         {
             foreach (var gate in _level.Gates)
             {
-                if (IsAtGate(id, origin, gate) && IsPathClear(id, origin, gate.Outward))
+                if (GetIce(gate) == 0 && IsAtGate(id, origin, gate) && IsPathClear(id, origin, gate.Outward))
                 {
                     exit = gate;
                     return true;
@@ -109,14 +121,14 @@ namespace BlockJam.Core
         {
             if (!_onBoard[id])
                 return;
-            Fill(id, Empty);
-            _onBoard[id] = false;
-            RemainingBlocks--;
+            TakeOff(id);
+            ClearedBlocks++;
         }
 
         /// <summary>
         /// Destroys one cell of a block. The block itself is removed, and whatever is left of it
-        /// becomes new blocks: one, or more when the block falls apart.
+        /// becomes new blocks: one, or more when the block falls apart. They keep the ice of the block,
+        /// and it only counts as cleared when nothing is left of it.
         /// </summary>
         public void DestroyCell(GridPos cell)
         {
@@ -125,9 +137,15 @@ namespace BlockJam.Core
                 throw new ArgumentException($"There is no block at {cell}.", nameof(cell));
 
             var rest = GetShape(id).Cells.Select(c => _origins[id] + c).Where(c => c != cell).ToList();
-            Remove(id);
+            if (rest.Count == 0)
+            {
+                Remove(id);
+                return;
+            }
+
+            TakeOff(id);
             while (rest.Count > 0)
-                Add(BlockData.FromCells(GetColor(id), TakePiece(rest)));
+                Add(BlockData.FromCells(GetColor(id), TakePiece(rest), _blocks[id].Ice));
         }
 
         private void Add(BlockData block)
@@ -141,6 +159,15 @@ namespace BlockJam.Core
             Fill(id, id);
             RemainingBlocks++;
         }
+
+        private void TakeOff(int id)
+        {
+            Fill(id, Empty);
+            _onBoard[id] = false;
+            RemainingBlocks--;
+        }
+
+        private int GetIceLeft(int ice) => Math.Max(0, ice - ClearedBlocks);
 
         // Moves the first cell and everything connected to it out of the list.
         private static List<GridPos> TakePiece(List<GridPos> cells)

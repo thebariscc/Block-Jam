@@ -11,15 +11,22 @@ namespace BlockJam.Tests
         private readonly Dictionary<char, BlockColor> _colors = new Dictionary<char, BlockColor>
         {
             ['A'] = BlockColor.Red,
-            ['B'] = BlockColor.Blue
+            ['B'] = BlockColor.Blue,
+            ['C'] = BlockColor.Green,
+            ['D'] = BlockColor.Yellow
         };
 
         // Block ids follow the alphabetical order of the letters in the map: A is 0, B is 1.
         private const int A = 0;
         private const int B = 1;
+        private const int C = 2;
+        private const int D = 3;
 
         private BoardState Board(string[] rows, params Gate[] gates) =>
-            new BoardState(LevelData.FromMap(60f, rows, _colors, gates));
+            Board(rows, new Dictionary<char, int>(), gates);
+
+        private BoardState Board(string[] rows, Dictionary<char, int> ice, params Gate[] gates) =>
+            new BoardState(LevelData.FromMap(60f, rows, _colors, ice, gates));
 
         [Test]
         public void MapRowsAreReadFromTopToBottom()
@@ -217,9 +224,66 @@ namespace BlockJam.Tests
         }
 
         [Test]
-        public void ThereAreFiftyStaticLevels()
+        public void IceAroundABlockCountsDownWithEveryBlockThatLeaves()
         {
-            Assert.AreEqual(50, StaticLevels.CreateAll().Count);
+            var board = Board(new[] { "ABCD" }, new Dictionary<char, int> { ['A'] = 2 });
+            Assert.IsTrue(board.IsFrozen(A));
+
+            board.Remove(B);
+            Assert.AreEqual(1, board.GetIce(A));
+            Assert.IsTrue(board.IsFrozen(A));
+
+            board.Remove(C);
+            Assert.IsFalse(board.IsFrozen(A));
+
+            board.Remove(D);
+            Assert.AreEqual(0, board.GetIce(A));
+        }
+
+        [Test]
+        public void NothingLeavesThroughAGateWithIce()
+        {
+            var gate = new Gate(BlockColor.Red, BoardSide.Left, 0, 1, 1);
+            var board = Board(new[] { "AB" }, gate);
+            Assert.IsFalse(board.TryGetExit(A, board.GetOrigin(A), out _));
+
+            board.Remove(B);
+
+            Assert.AreEqual(0, board.GetIce(gate));
+            Assert.IsTrue(board.TryGetExit(A, board.GetOrigin(A), out _));
+        }
+
+        [Test]
+        public void DestroyingACellBreaksNoIceWhileSomethingIsLeftOfTheBlock()
+        {
+            var board = Board(new[] { "ABB" }, new Dictionary<char, int> { ['A'] = 1 });
+
+            board.DestroyCell(new GridPos(1, 0));
+            Assert.IsTrue(board.IsFrozen(A));
+
+            board.DestroyCell(new GridPos(2, 0));
+            Assert.IsFalse(board.IsFrozen(A));
+        }
+
+        [Test]
+        public void PiecesOfAFrozenBlockStayFrozen()
+        {
+            var board = Board(new[] { "AAAB" }, new Dictionary<char, int> { ['A'] = 1 });
+
+            board.DestroyCell(new GridPos(1, 0));
+
+            var left = board.BlockAt(new GridPos(0, 0));
+            var right = board.BlockAt(new GridPos(2, 0));
+            Assert.IsTrue(board.IsFrozen(left) && board.IsFrozen(right));
+
+            board.Remove(B);
+            Assert.IsFalse(board.IsFrozen(left) || board.IsFrozen(right));
+        }
+
+        [Test]
+        public void ThereAreAHundredStaticLevels()
+        {
+            Assert.AreEqual(100, StaticLevels.CreateAll().Count);
         }
 
         [Test]
@@ -252,14 +316,22 @@ namespace BlockJam.Tests
         }
 
         [Test]
-        public void NoStaticLevelStartsWithABlockAlreadyAtItsGate()
+        public void AllIceOfEveryStaticLevelCanBreak()
         {
             ForEachStaticLevel((level, number) =>
             {
                 var board = new BoardState(level);
-                for (var id = 0; id < board.BlockCount; id++)
-                    Assert.IsFalse(board.TryGetExit(id, board.GetOrigin(id), out _),
-                        $"Level {number} has a {level.Blocks[id].Color} block that starts at its gate.");
+                var isStuck = false;
+                while (!board.IsCleared && !isStuck)
+                {
+                    var next = Enumerable.Range(0, board.BlockCount).Where(id => board.IsOnBoard(id) && !board.IsFrozen(id) &&
+                        level.Gates.Any(g => g.Color == board.GetColor(id) && board.GetIce(g) == 0)).ToList();
+                    isStuck = next.Count == 0;
+                    if (!isStuck)
+                        board.Remove(next[0]);
+                }
+
+                Assert.IsFalse(isStuck, $"Level {number} has ice that never breaks.");
             });
         }
 

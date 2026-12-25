@@ -11,6 +11,7 @@ namespace BlockJam
         Pick,
         Place,
         Exit,
+        Ice,
         SelectBooster,
         Freeze,
         Rocket,

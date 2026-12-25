@@ -11,6 +11,9 @@ namespace BlockJam
         public static readonly Color Wall = new Color32(62, 72, 116, 255);
         public static readonly Color WallGap = new Color32(34, 40, 72, 255);
         public static readonly Color HeldOutline = new Color32(255, 249, 219, 255);
+        public static readonly Color Ice = new Color32(122, 200, 250, 255);
+        public static readonly Color IceNumber = new Color32(196, 246, 255, 255);
+        public static readonly Color IceNumberOutline = new Color32(24, 58, 122, 255);
 
         public static Color Of(BlockColor color)
         {

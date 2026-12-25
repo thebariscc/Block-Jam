@@ -19,6 +19,9 @@ namespace BlockJam.Core
         public int Start { get; }
         public int Length { get; }
 
+        /// <summary>How many blocks have to leave before the ice on the gate breaks. 0 is a gate without ice.</summary>
+        public int Ice { get; }
+
         public bool IsHorizontal => Side == BoardSide.Top || Side == BoardSide.Bottom;
 
         /// <summary>One-cell step that leaves the board through this gate.</summary>
@@ -36,12 +39,13 @@ namespace BlockJam.Core
             }
         }
 
-        public Gate(BlockColor color, BoardSide side, int start, int length)
+        public Gate(BlockColor color, BoardSide side, int start, int length, int ice = 0)
         {
             Color = color;
             Side = side;
             Start = start;
             Length = length;
+            Ice = ice;
         }
 
         public bool Covers(int start, int length) => start >= Start && start + length <= Start + Length;

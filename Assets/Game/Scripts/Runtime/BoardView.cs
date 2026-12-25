@@ -28,6 +28,12 @@ namespace BlockJam
         private const float TileRadius = 0.13f;
         private const float ArrowSize = 0.15f;
 
+        private const float IceThickness = 0.014f;
+        private const float IceNumberGap = 0.03f;
+        private const float BlockNumberSize = 0.78f;
+        private const float GateNumberSize = 0.6f;
+        private const float FrozenColorInset = 0.1f;
+
         [SerializeField] private Camera boardCamera;
         [SerializeField] private Material baseMaterial;
         [Tooltip("The part of the screen the board may fill.")]
@@ -35,10 +41,14 @@ namespace BlockJam
 
         private readonly Dictionary<Color, Material> _materials = new Dictionary<Color, Material>();
         private readonly List<BlockView> _blocks = new List<BlockView>();
+        private readonly Dictionary<int, IceView> _blockIce = new Dictionary<int, IceView>();
+        private readonly Dictionary<Gate, IceView> _gateIce = new Dictionary<Gate, IceView>();
         private readonly List<Mesh> _meshes = new List<Mesh>();
         private readonly Vector3[] _areaCorners = new Vector3[4];
         private Material _outlineMaterial;
         private Material _maskMaterial;
+        private Material _iceMaterial;
+        private Font _iceFont;
         private Transform _content;
         private ShardEmitter _shards;
         private TargetMarks _targets;
@@ -56,6 +66,10 @@ namespace BlockJam
             _outlineMaterial.color = Palette.HeldOutline;
             _outlineMaterial.SetFloat("_Flat", 1f);
             _outlineMaterial.SetFloat("_StencilTest", (float)CompareFunction.NotEqual);
+
+            _iceMaterial = new Material(baseMaterial) { color = Palette.Ice };
+            _iceMaterial.SetFloat("_Ice", 1f);
+            _iceFont = RoundedFont.Create();
 
             boardCamera.fieldOfView = FieldOfView;
             boardCamera.transform.rotation = Quaternion.Euler(Tilt, 0f, 0f);
@@ -76,7 +90,7 @@ namespace BlockJam
                 BuildEdge(side);
             BuildCorners();
             foreach (var block in level.Blocks)
-                AddBlock(block.Color, block.Shape, block.Origin);
+                AddBlock(block.Color, block.Shape, block.Origin, block.Ice);
 
             Canvas.ForceUpdateCanvases();
             FrameCamera(GetScreenArea());
@@ -85,12 +99,27 @@ namespace BlockJam
         public BlockView GetBlock(int id) => _blocks[id];
 
         /// <summary>Adds the block with the next id.</summary>
-        public void AddBlock(BlockColor color, BlockShape shape, GridPos origin)
+        /// <param name="ice">The number on the ice around the block, 0 when there is none.</param>
+        public void AddBlock(BlockColor color, BlockShape shape, GridPos origin, int ice)
         {
             var block = AddChild<BlockView>($"Block {color}");
             block.Build(shape, GetMaterial(Palette.Of(color)), _maskMaterial, _outlineMaterial);
             block.SnapTo(origin.X, origin.Y);
+            if (ice > 0)
+                _blockIce[_blocks.Count] = AddIce(block, shape, ice);
             _blocks.Add(block);
+        }
+
+        /// <summary>Counts all ice down to what is left of it, and breaks it where that is nothing.</summary>
+        /// <returns>Whether any ice broke.</returns>
+        public bool UpdateIce(BoardState board)
+        {
+            var isBroken = false;
+            foreach (var gate in _gateIce.Keys.ToList())
+                isBroken |= UpdateIce(_gateIce, gate, board.GetIce(gate));
+            foreach (var id in _blockIce.Keys.ToList())
+                isBroken |= UpdateIce(_blockIce, id, board.IsOnBoard(id) ? board.GetIce(id) : 0);
+            return isBroken;
         }
 
         /// <summary>Pushes a block into its gate, where it breaks.</summary>
@@ -99,8 +128,9 @@ namespace BlockJam
         /// <summary>Breaks one cell of a block and takes the block away. What is left of it has to be added again.</summary>
         public void BreakBlock(int id, BlockColor color, GridPos cell)
         {
+            var material = _blockIce.Remove(id) ? _iceMaterial : GetMaterial(Palette.Of(color));
             Destroy(_blocks[id].gameObject);
-            _shards.Scatter(new Vector3(cell.X + 0.5f, BlockView.Height, cell.Y + 0.5f), GetMaterial(Palette.Of(color)));
+            _shards.Scatter(new Vector3(cell.X + 0.5f, BlockView.Height, cell.Y + 0.5f), material);
         }
 
         /// <summary>Puts a crosshair on every given cell.</summary>
@@ -108,7 +138,9 @@ namespace BlockJam
         {
             HideTargets();
             _targets = AddChild<TargetMarks>("Targets");
-            _targets.Show(cells, BlockView.Height + BlockView.StudHeight + 0.01f, GetMaterial(Color.white), GetMaterial(Palette.WallGap));
+            // Above the numbers on the ice.
+            const float height = BlockView.Height + BlockView.StudHeight + 2f * IceNumberGap;
+            _targets.Show(cells, height, GetMaterial(Color.white), GetMaterial(Palette.WallGap));
         }
 
         public void HideTargets()
@@ -153,6 +185,7 @@ namespace BlockJam
                 Destroy(material);
             Destroy(_maskMaterial);
             Destroy(_outlineMaterial);
+            Destroy(_iceMaterial);
         }
 
         private void Clear()
@@ -163,6 +196,8 @@ namespace BlockJam
                 Destroy(mesh);
             _meshes.Clear();
             _blocks.Clear();
+            _blockIce.Clear();
+            _gateIce.Clear();
         }
 
         private void BuildFloor()
@@ -248,6 +283,58 @@ namespace BlockJam
                 rect.center - outward * (ArrowSize * 0.8f) - left * ArrowSize,
                 WallHeight + 0.01f);
             AddPart("Arrow", arrow, Palette.Lighter(color));
+            if (gate.Ice > 0)
+                _gateIce[gate] = AddIce(gate, rect, color);
+        }
+
+        // Covers the gate, with its colour shining through so that the player can plan ahead.
+        private IceView AddIce(Gate gate, Rect rect, Color color)
+        {
+            const float top = WallHeight + IceThickness;
+            var size = Vector2.one * IceThickness;
+            var body = new SolidMeshBuilder();
+            body.AddSolid(Outline.Rectangle(new Rect(rect.min - size, rect.size + 2f * size), WallRadius), -GroundDepth, top, WallBevel);
+
+            var step = gate.IsHorizontal ? Vector3.right : Vector3.forward;
+            var center = new Vector3(rect.center.x, top, rect.center.y);
+            var cells = Enumerable.Range(0, gate.Length).Select(i => center + step * (i - (gate.Length - 1) * 0.5f)).ToList();
+
+            var ice = AddChild<IceView>("Ice");
+            ice.Build(_iceMaterial, _iceFont, cells, center + Vector3.up * IceNumberGap, GateNumberSize);
+            ice.ShowNumber(gate.Ice);
+            AddPart("Body", body, _iceMaterial).transform.SetParent(ice.transform, false);
+
+            var core = new SolidMeshBuilder();
+            core.AddFace(Outline.Rectangle(rect, WallRadius + FrozenColorInset), FrozenColorInset, top + 0.005f);
+            AddPart("Color", core, Color.Lerp(color, Palette.Ice, 0.2f)).transform.SetParent(ice.transform, false);
+            return ice;
+        }
+
+        private IceView AddIce(BlockView block, BlockShape shape, int number)
+        {
+            var cells = shape.Cells.Select(cell => new Vector3(cell.X + 0.5f, BlockView.Height, cell.Y + 0.5f)).ToList();
+            var center = cells.Aggregate(Vector3.zero, (sum, cell) => sum + cell) / cells.Count;
+            center.y = BlockView.Height + BlockView.StudHeight + IceNumberGap;
+
+            var ice = AddChild<IceView>("Ice");
+            ice.transform.SetParent(block.transform, false);
+            ice.Build(_iceMaterial, _iceFont, cells, center, BlockNumberSize);
+            ice.ShowNumber(number);
+            ice.Freeze(block.GetComponent<MeshRenderer>());
+            return ice;
+        }
+
+        private bool UpdateIce<T>(Dictionary<T, IceView> ice, T key, int number)
+        {
+            if (number > 0)
+            {
+                ice[key].ShowNumber(number);
+                return false;
+            }
+
+            ice[key].Break(_shards);
+            ice.Remove(key);
+            return true;
         }
 
         private void BuildCorners()
@@ -288,14 +375,18 @@ namespace BlockJam
             return child;
         }
 
-        private void AddPart(string partName, SolidMeshBuilder builder, Color color)
+        private GameObject AddPart(string partName, SolidMeshBuilder builder, Color color) =>
+            AddPart(partName, builder, GetMaterial(color));
+
+        private GameObject AddPart(string partName, SolidMeshBuilder builder, Material material)
         {
             var part = new GameObject(partName, typeof(MeshFilter), typeof(MeshRenderer));
             part.transform.SetParent(_content, false);
             var mesh = builder.ToMesh(partName);
             _meshes.Add(mesh);
             part.GetComponent<MeshFilter>().sharedMesh = mesh;
-            part.GetComponent<MeshRenderer>().sharedMaterial = GetMaterial(color);
+            part.GetComponent<MeshRenderer>().sharedMaterial = material;
+            return part;
         }
 
         // A material that ignores what is in front of it and leaves no trace for the rest.

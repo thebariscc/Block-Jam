@@ -7,6 +7,8 @@ Shader "Block Jam/Vivid"
         [MainColor] _BaseColor ("Color", Color) = (1, 1, 1, 1)
         _ClipPlane ("Clip Plane (normal, distance)", Vector) = (0, 0, 0, 1)
 
+        [Toggle] _Ice ("Cracks of Ice", Float) = 0
+
         // Only the outline of the held block changes these, see BoardView.
         [Toggle] _Flat ("One Color on All Sides", Float) = 0
         [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("Depth Test", Float) = 4
@@ -42,6 +44,7 @@ Shader "Block Jam/Vivid"
                 half4 _BaseColor;
                 float4 _ClipPlane;
                 half _Flat;
+                half _Ice;
             CBUFFER_END
 
             struct Attributes
@@ -66,6 +69,43 @@ Shader "Block Jam/Vivid"
                 return output;
             }
 
+            float2 RandomPoint(float2 cell)
+            {
+                return frac(sin(float2(dot(cell, float2(127.1, 311.7)), dot(cell, float2(269.5, 183.3)))) * 43758.5);
+            }
+
+            // Splits the surface into random pieces. The piece that a point is in decides how bright it
+            // is, and the lines between the pieces are the cracks.
+            half3 AddCracks(half3 color, float2 position)
+            {
+                float2 cell = floor(position);
+                float2 nearest = 0;
+                float first = 8.0;
+                float second = 8.0;
+                for (int x = -1; x <= 1; x++)
+                {
+                    for (int y = -1; y <= 1; y++)
+                    {
+                        float2 neighbour = cell + float2(x, y);
+                        float distance = length(neighbour + RandomPoint(neighbour) - position);
+                        if (distance < first)
+                        {
+                            second = first;
+                            first = distance;
+                            nearest = neighbour;
+                        }
+                        else
+                        {
+                            second = min(second, distance);
+                        }
+                    }
+                }
+
+                half crack = 1.0 - smoothstep(0.02, 0.06, second - first);
+                color *= 0.92 + 0.16 * RandomPoint(nearest).x;
+                return lerp(color, half3(1, 1, 1), 0.55 * crack);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 // Hides the part of a block that has already gone through its gate.
@@ -74,7 +114,18 @@ Shader "Block Jam/Vivid"
                 // 1 on flat tops, more on edges facing the top of the screen, less on the front.
                 const half3 lightDirection = half3(-0.15, 0.75, 0.55);
                 half tone = lerp(dot(normalize(input.normalWS), lightDirection) / lightDirection.y, 1.0, _Flat);
-                half3 color = _BaseColor.rgb * lerp(half3(0.42, 0.40, 0.50), 1.0, saturate(tone));
+                half3 surface = _BaseColor.rgb;
+                if (_Ice > 0.5)
+                {
+                    // Every object has its own cracks, so that two frozen neighbours do not look like one.
+                    float3 origin = TransformObjectToWorld(float3(0, 0, 0));
+                    surface = AddCracks(surface, input.positionWS.xz * 1.1 + origin.xz * 5.3);
+
+                    // Light blue hides the edges, so they get darker than on other colours.
+                    surface *= lerp(0.65, 1.0, saturate(normalize(input.normalWS).y));
+                }
+
+                half3 color = surface * lerp(half3(0.42, 0.40, 0.50), 1.0, saturate(tone));
 
                 // Lit edges turn into a brighter shade of the same colour. White ones would look chalky.
                 color = lerp(color, saturate(color * 1.7 + 0.1), saturate((tone - 1.0) * 2.5));

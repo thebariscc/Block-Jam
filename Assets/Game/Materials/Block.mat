@@ -29,6 +29,7 @@ Material:
     - _Backdrop: 0
     - _ColorMask: 15
     - _Flat: 0
+    - _Ice: 0
     - _StencilTest: 8
     - _StencilWrite: 0
     - _ZTest: 4

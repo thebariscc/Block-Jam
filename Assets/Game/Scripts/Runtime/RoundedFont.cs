@@ -11,11 +11,16 @@ namespace BlockJam
     {
         private static readonly string[] Names = { "Arial Rounded MT Bold", "ArialRoundedMTBold" };
 
-        private void Awake()
+        /// <summary>The rounded font, or Unity's own where it is missing. For texts that are not part of the scene.</summary>
+        public static Font Create()
         {
             var font = Font.CreateDynamicFontFromOSFont(Names, 64);
-            if (font == null)
-                return;
+            return font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        }
+
+        private void Awake()
+        {
+            var font = Create();
             foreach (var text in GetComponentsInChildren<Text>(true))
                 text.font = font;
         }
