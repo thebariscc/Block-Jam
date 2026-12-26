@@ -28,11 +28,9 @@ namespace BlockJam
         private const float TileRadius = 0.13f;
         private const float ArrowSize = 0.15f;
 
-        private const float IceThickness = 0.014f;
         private const float IceNumberGap = 0.03f;
         private const float BlockNumberSize = 0.78f;
         private const float GateNumberSize = 0.6f;
-        private const float FrozenColorInset = 0.1f;
 
         [SerializeField] private Camera boardCamera;
         [SerializeField] private Material baseMaterial;
@@ -272,7 +270,7 @@ namespace BlockJam
             var color = Palette.Of(gate.Color);
             var body = new SolidMeshBuilder();
             body.AddSolid(Outline.Rectangle(rect, WallRadius), -GroundDepth, WallHeight, WallBevel);
-            AddPart($"Gate {gate.Color}", body, color);
+            var bodyPart = AddPart($"Gate {gate.Color}", body, color);
 
             var outward = new Vector2(gate.Outward.X, gate.Outward.Y);
             var left = new Vector2(-outward.y, outward.x);
@@ -282,31 +280,22 @@ namespace BlockJam
                 rect.center - outward * (ArrowSize * 0.8f) + left * ArrowSize,
                 rect.center - outward * (ArrowSize * 0.8f) - left * ArrowSize,
                 WallHeight + 0.01f);
-            AddPart("Arrow", arrow, Palette.Lighter(color));
+            var arrowPart = AddPart("Arrow", arrow, Palette.Lighter(color));
             if (gate.Ice > 0)
-                _gateIce[gate] = AddIce(gate, rect, color);
+                _gateIce[gate] = AddIce(gate, rect.center, bodyPart, arrowPart);
         }
 
-        // Covers the gate, with its colour shining through so that the player can plan ahead.
-        private IceView AddIce(Gate gate, Rect rect, Color color)
+        // Not knowing the colour of the gate is what makes it hard, so the arrow is gone as well.
+        private IceView AddIce(Gate gate, Vector2 middle, MeshRenderer body, MeshRenderer arrow)
         {
-            const float top = WallHeight + IceThickness;
-            var size = Vector2.one * IceThickness;
-            var body = new SolidMeshBuilder();
-            body.AddSolid(Outline.Rectangle(new Rect(rect.min - size, rect.size + 2f * size), WallRadius), -GroundDepth, top, WallBevel);
-
             var step = gate.IsHorizontal ? Vector3.right : Vector3.forward;
-            var center = new Vector3(rect.center.x, top, rect.center.y);
+            var center = new Vector3(middle.x, WallHeight, middle.y);
             var cells = Enumerable.Range(0, gate.Length).Select(i => center + step * (i - (gate.Length - 1) * 0.5f)).ToList();
 
             var ice = AddChild<IceView>("Ice");
             ice.Build(_iceMaterial, _iceFont, cells, center + Vector3.up * IceNumberGap, GateNumberSize);
             ice.ShowNumber(gate.Ice);
-            AddPart("Body", body, _iceMaterial).transform.SetParent(ice.transform, false);
-
-            var core = new SolidMeshBuilder();
-            core.AddFace(Outline.Rectangle(rect, WallRadius + FrozenColorInset), FrozenColorInset, top + 0.005f);
-            AddPart("Color", core, Color.Lerp(color, Palette.Ice, 0.2f)).transform.SetParent(ice.transform, false);
+            ice.Freeze(body, arrow);
             return ice;
         }
 
@@ -375,18 +364,16 @@ namespace BlockJam
             return child;
         }
 
-        private GameObject AddPart(string partName, SolidMeshBuilder builder, Color color) =>
-            AddPart(partName, builder, GetMaterial(color));
-
-        private GameObject AddPart(string partName, SolidMeshBuilder builder, Material material)
+        private MeshRenderer AddPart(string partName, SolidMeshBuilder builder, Color color)
         {
             var part = new GameObject(partName, typeof(MeshFilter), typeof(MeshRenderer));
             part.transform.SetParent(_content, false);
             var mesh = builder.ToMesh(partName);
             _meshes.Add(mesh);
             part.GetComponent<MeshFilter>().sharedMesh = mesh;
-            part.GetComponent<MeshRenderer>().sharedMaterial = material;
-            return part;
+            var partRenderer = part.GetComponent<MeshRenderer>();
+            partRenderer.sharedMaterial = GetMaterial(color);
+            return partRenderer;
         }
 
         // A material that ignores what is in front of it and leaves no trace for the rest.

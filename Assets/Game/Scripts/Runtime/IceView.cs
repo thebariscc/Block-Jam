@@ -19,6 +19,7 @@ namespace BlockJam
         private Text _number;
         private MeshRenderer _body;
         private Material _bodyMaterial;
+        private MeshRenderer _detail;
 
         /// <param name="material">What the ice and its shards look like.</param>
         /// <param name="font">The font of the number.</param>
@@ -33,11 +34,16 @@ namespace BlockJam
         }
 
         /// <summary>Hides the colour of something until the ice breaks.</summary>
-        public void Freeze(MeshRenderer body)
+        /// <param name="body">Turns to ice.</param>
+        /// <param name="detail">Disappears, when there is something on the body that would give the colour away.</param>
+        public void Freeze(MeshRenderer body, MeshRenderer detail = null)
         {
             _body = body;
             _bodyMaterial = body.sharedMaterial;
             body.sharedMaterial = _material;
+            _detail = detail;
+            if (detail != null)
+                detail.enabled = false;
         }
 
         public void ShowNumber(int number)
@@ -53,6 +59,8 @@ namespace BlockJam
                 shards.Scatter(shards.transform.InverseTransformPoint(transform.TransformPoint(cell)), _material);
             if (_body != null)
                 _body.sharedMaterial = _bodyMaterial;
+            if (_detail != null)
+                _detail.enabled = true;
             Destroy(gameObject);
         }
 
