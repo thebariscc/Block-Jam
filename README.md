@@ -24,7 +24,7 @@ Slide each block to the gate of its colour and clear the board before the time r
 | **Genre** | Casual puzzle, colour block sorting |
 | **Platform** | iPhone, portrait, iOS 16 or later |
 | **Engine** | Unity 6 (6000.7.1f1), Universal Render Pipeline |
-| **Languages** | C#, HLSL (shader), Objective-C++ (iOS haptics) |
+| **Languages** | C#, HLSL (shader), Swift (iOS haptics) |
 | **Content** | 100 levels, 4 boosters, frozen gates and blocks, coins and a shop |
 | **Tests** | 34 edit mode tests (Unity Test Framework, NUnit) |
 | **Status** | Playable prototype, runs on a real iPhone |
@@ -51,7 +51,7 @@ Slide each block to the gate of its colour and clear the board before the time r
 - **Dragging without a physics engine.** Blocks move in small steps on fractional coordinates, slide along whatever they touch and line up with one-cell gaps, because a finger is never perfectly aligned.
 - **The board is built in code.** [`Outline`](Assets/Game/Scripts/Runtime/Outline.cs) traces the edge of any cell shape and rounds its corners. [`SolidMeshBuilder`](Assets/Game/Scripts/Runtime/SolidMeshBuilder.cs) turns it into a bevelled mesh, with ear clipping for hollow shapes. New block shapes need no 3D model.
 - **Custom URP shader.** [`Vivid.shader`](Assets/Game/Shaders/Vivid.shader) draws flat, saturated colours without lights, the cracks in the ice and the outline of the held block.
-- **Native haptics.** [`Haptics.mm`](Assets/Game/Plugins/iOS/Haptics.mm) is an Objective-C++ plugin for Core Haptics with its own patterns for breaking blocks, the freeze, the hammer and the vacuum.
+- **Native haptics.** [`Haptics.swift`](Assets/Game/Plugins/iOS/Haptics.swift) is a Swift plugin for Core Haptics with its own patterns for breaking blocks, the freeze, the hammer and the vacuum.
 - **Small things players notice.** Leaving the app pauses the game, a second finger resting on the screen does not block input, and progress is saved right away.
 
 ## Level design
@@ -124,7 +124,7 @@ Assets/Game
 | Shaders (URP, HLSL) | [`Vivid.shader`](Assets/Game/Shaders/Vivid.shader) |
 | Particle effects and game feel | [`ShardEmitter`](Assets/Game/Scripts/Runtime/ShardEmitter.cs), [`Feedback`](Assets/Game/Scripts/Runtime/Feedback.cs) |
 | Mobile UI (uGUI) | [`HudView`](Assets/Game/Scripts/Runtime/HudView.cs), [`PopupView`](Assets/Game/Scripts/Runtime/PopupView.cs) |
-| Native iOS integration (Xcode, Objective-C++, Core Haptics) | [`Haptics.mm`](Assets/Game/Plugins/iOS/Haptics.mm), [`Haptics.cs`](Assets/Game/Scripts/Runtime/Haptics.cs) |
+| Native iOS integration (Xcode, Swift, Core Haptics) | [`Haptics.swift`](Assets/Game/Plugins/iOS/Haptics.swift), [`Haptics.cs`](Assets/Game/Scripts/Runtime/Haptics.cs) |
 | Unit testing (NUnit) | [`Tests/EditMode`](Assets/Game/Tests/EditMode) |
 | Level design, difficulty tuning, casual game economy | [`StaticLevels`](Assets/Game/Scripts/Core/StaticLevels.cs), [`PlayerInventory`](Assets/Game/Scripts/Core/PlayerInventory.cs) |
 

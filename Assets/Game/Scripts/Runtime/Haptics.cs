@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace BlockJam
 {
-    /// <summary>The kinds of taps, in the order that Haptics.mm expects.</summary>
+    /// <summary>The kinds of taps, in the order that Haptics.swift expects.</summary>
     public enum HapticType
     {
         Light,
