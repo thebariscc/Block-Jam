@@ -8,6 +8,10 @@
 
 Slide each block to the gate of its colour and clear the board before the time runs out.
 
+### [▶ Play it in your browser](https://thebariscc.github.io/Block-Jam/Playable/dist/)
+
+A two-level playable ad of the game, in one HTML file of about 130 KB. [See the code](Playable)
+
 ![Unity 6](https://img.shields.io/badge/Unity-6000.7-000000?logo=unity)
 ![C#](https://img.shields.io/badge/C%23-game%20code-512BD4)
 ![iOS 16+](https://img.shields.io/badge/iOS-16%2B-000000?logo=apple)
@@ -27,6 +31,7 @@ Slide each block to the gate of its colour and clear the board before the time r
 | **Languages** | C#, HLSL (shader), Swift (iOS haptics) |
 | **Content** | 100 levels, 4 boosters, frozen gates and blocks, coins and a shop |
 | **Tests** | 34 edit mode tests (Unity Test Framework, NUnit) |
+| **Playable ad** | [HTML5 version](Playable) in TypeScript and WebGL, no engine |
 | **Status** | Playable prototype, runs on a real iPhone |
 
 ## Gameplay
